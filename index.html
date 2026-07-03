@@ -6,253 +6,197 @@
 <title>QDII 溢价监控</title>
 <style>
   :root {
-    --bg: #f8f9fb;
-    --surface: #ffffff;
-    --border: #e8eaef;
-    --text: #1a1d28;
-    --text-secondary: #6b7187;
-    --text-tertiary: #9ca3b4;
-    --accent: #2563eb;
-    --accent-dim: #eff4ff;
-    --green: #10b981;
-    --green-bg: #ecfdf5;
-    --red: #ef4444;
-    --red-bg: #fef2f2;
-    --amber: #f59e0b;
-    --amber-bg: #fffbeb;
-    --radius: 14px;
-    --radius-sm: 10px;
-    --shadow: 0 1px 2px rgba(0,0,0,0.02), 0 2px 8px rgba(0,0,0,0.03);
-    --shadow-md: 0 1px 3px rgba(0,0,0,0.03), 0 4px 16px rgba(0,0,0,0.05);
-  }
-
-  [data-theme="dark"] {
-    --bg: #0f1117;
-    --surface: #1a1d28;
-    --border: #262a36;
-    --text: #eef0f6;
-    --text-secondary: #8b90a5;
-    --text-tertiary: #5d6275;
-    --accent: #4f8bff;
-    --accent-dim: #141c33;
-    --green: #22c55e;
-    --green-bg: #0a1f15;
-    --red: #f87171;
-    --red-bg: #1f0d0d;
-    --amber: #fbbf24;
-    --amber-bg: #1f1808;
-    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 2px 8px rgba(0,0,0,0.4);
-    --shadow-md: 0 1px 3px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.5);
+    --bg: #0b1019;
+    --surface: #131a25;
+    --surface-alt: #192230;
+    --border: rgba(255,255,255,0.06);
+    --text: #e6eaf0;
+    --text-secondary: #8893a7;
+    --text-tertiary: #5b6680;
+    --accent: #3366ff;
+    --accent-dim: rgba(51,102,255,0.1);
+    --up: #e85d5d;
+    --up-bg: rgba(232,93,93,0.08);
+    --down: #25b87e;
+    --down-bg: rgba(37,184,126,0.08);
+    --radius: 12px;
+    --radius-sm: 8px;
   }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
     background: var(--bg); color: var(--text);
     min-height: 100vh; -webkit-font-smoothing: antialiased;
-    transition: background 0.3s, color 0.3s;
   }
 
   /* ── Layout ── */
-  .app { max-width: 1100px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 24px; }
+  .app { max-width: 1080px; margin: 0 auto; padding: 32px 24px 56px; display: flex; flex-direction: column; gap: 20px; }
 
   /* ── Header ── */
-  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-  .header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.3px; }
-  .header p { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
-  .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 4px; }
+  .header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.2px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
 
   /* ── Theme toggle ── */
-  .theme-toggle {
-    position: relative; display: inline-grid; grid-template-columns: repeat(2, 36px);
-    align-items: center; gap: 0; padding: 3px;
-    border: 1px solid var(--border); border-radius: 10px;
-    background: var(--bg); cursor: pointer;
+  .th-toggle { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px; }
+  .th-btn {
+    width: 32px; height: 28px; border: none; border-radius: 999px;
+    background: transparent; color: var(--text-tertiary); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
-  .theme-toggle::before {
-    content: ""; position: absolute; top: 3px; left: 3px;
-    width: 36px; height: calc(100% - 6px); border-radius: 7px;
-    background: var(--surface); box-shadow: var(--shadow);
-    transform: translateX(0);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  [data-theme="light"] .theme-toggle::before { transform: translateX(36px); }
-  .theme-btn {
-    position: relative; z-index: 1; border: none; border-radius: 7px;
-    width: 36px; height: 30px; padding: 0; background: transparent;
-    color: var(--text-tertiary); cursor: pointer;
-    transition: color 0.2s; display: flex; align-items: center; justify-content: center;
-  }
-  .theme-btn.active { color: var(--text); }
-  .theme-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-
-  /* ── Tabs ── */
-  .tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px; width: fit-content; }
-  .tab {
-    padding: 8px 18px; border-radius: 7px; border: none; background: transparent;
-    font-size: 13px; font-weight: 500; color: var(--text-secondary); cursor: pointer;
-    font-family: inherit; transition: all 0.15s;
-  }
-  .tab.active { background: var(--accent); color: #fff; }
-  .tab:hover:not(.active) { color: var(--text); }
-
-  /* ── Cards ── */
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-
-  .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 22px 24px;
-    box-shadow: var(--shadow); transition: box-shadow 0.2s, border-color 0.2s;
-  }
-  .card:hover { box-shadow: var(--shadow-md); border-color: #d0d5e0; }
-  [data-theme="dark"] .card:hover { border-color: #353a4a; }
-
-  .card-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 500; }
-  .card-value { font-size: 30px; font-weight: 700; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
-  .card-value.up { color: var(--green); }
-  .card-value.down { color: var(--red); }
-  .card-value.neutral { color: var(--text); }
-  .card-value .arrow { font-size: 16px; flex-shrink: 0; }
-  .card-note { margin-top: 6px; font-size: 12px; color: var(--text-tertiary); }
-
-  /* ── Panel ── */
-  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px 0; gap: 16px; }
-  .panel-head h2 { font-size: 17px; font-weight: 600; }
-  .panel-head p { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
-  .panel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-
-  /* ── Status dot ── */
-  .status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); font-weight: 500; }
-  .status-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); flex-shrink: 0; }
-  .status-dot.ok::before { background: var(--green); }
-  .status-dot.err::before { background: var(--red); }
+  .th-btn.on { background: var(--accent); color: #fff; }
+  .th-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ── Button ── */
   .btn {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border);
-    background: var(--surface); color: var(--text);
-    font-size: 13px; font-weight: 500; cursor: pointer;
-    transition: all 0.15s; font-family: inherit; white-space: nowrap;
+    padding: 7px 18px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600;
+    cursor: pointer; font-family: inherit; transition: all 0.2s;
   }
-  .btn:hover { background: var(--bg); border-color: #c8cdd8; }
-  .btn:disabled { opacity: 0.5; cursor: wait; }
-  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .btn-primary:hover { opacity: 0.9; background: var(--accent); }
+  .btn:hover { background: var(--surface-alt); border-color: rgba(255,255,255,0.12); }
+  .btn:disabled { opacity: 0.4; cursor: wait; }
 
-  /* ── Filters row ── */
-  .filters { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px 0; flex-wrap: wrap; }
-  .filter-tabs { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
-  .filter-tab {
-    padding: 6px 14px; border-radius: 6px; border: none; background: transparent;
-    font-size: 12px; font-weight: 500; color: var(--text-secondary); cursor: pointer;
-    font-family: inherit; transition: all 0.15s;
+  /* ── View tabs ── */
+  .v-tabs { display: flex; gap: 0; }
+  .v-tab {
+    padding: 8px 22px; font-size: 13px; font-weight: 600; color: var(--text-secondary);
+    background: none; border: none; border-bottom: 2px solid transparent;
+    cursor: pointer; font-family: inherit; transition: all 0.2s;
   }
-  .filter-tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .v-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .v-tab:hover:not(.active) { color: var(--text); }
 
-  .filter-right { display: flex; align-items: center; gap: 10px; }
-
-  .switch-btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
-    background: var(--surface); font-size: 12px; font-weight: 500;
-    color: var(--text-secondary); cursor: pointer; font-family: inherit;
-    transition: all 0.15s;
+  /* ── Stat cards ── */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 24px; transition: border-color 0.2s;
   }
-  .switch-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+  .card:hover { border-color: rgba(255,255,255,0.1); }
+  .card-label { font-size: 12px; color: var(--text-secondary); font-weight: 500; margin-bottom: 10px; }
+  .card-value { font-size: 30px; font-weight: 700; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .card-value .arr { font-size: 15px; }
+  .card-value.up { color: var(--up); }
+  .card-value.down { color: var(--down); }
+  .card-note { font-size: 11px; color: var(--text-tertiary); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Panel ── */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px 0; gap: 16px; }
+  .panel-head h2 { font-size: 16px; font-weight: 600; }
+  .panel-head .meta { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+  .panel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+  /* ── Status dot ── */
+  .live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+  .live-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .live-dot.loading::before { animation: dotPulse 1.2s ease-in-out infinite; }
+  .live-dot.err::before { background: #e85d5d; }
+  @keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ── Filters ── */
+  .filters { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px 0; flex-wrap: wrap; }
+  .ftabs { display: flex; gap: 2px; background: var(--surface-alt); border-radius: 6px; padding: 2px; }
+  .ftab {
+    padding: 5px 14px; border-radius: 5px; border: none; background: transparent;
+    font-size: 11px; font-weight: 600; color: var(--text-secondary);
+    cursor: pointer; font-family: inherit; transition: all 0.2s;
+  }
+  .ftab.active { background: var(--surface); color: var(--text); }
+  .fright { display: flex; align-items: center; gap: 10px; }
+
+  .switch {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; font-size: 11px; font-weight: 600;
+    color: var(--text-secondary); cursor: pointer; font-family: inherit; transition: all 0.2s;
+  }
+  .switch.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
   .search-wrap { position: relative; }
-  .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--text-tertiary); pointer-events: none; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--text-tertiary); pointer-events: none; }
   .search-input {
-    padding: 7px 14px 7px 34px; border-radius: 8px; border: 1px solid var(--border);
+    padding: 6px 12px 6px 30px; border-radius: 6px; border: 1px solid var(--border);
     background: var(--surface); font-size: 12px; font-family: inherit; color: var(--text);
-    outline: none; width: 200px; transition: all 0.15s;
+    outline: none; width: 190px; transition: all 0.2s;
   }
-  .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.08); width: 240px; }
+  .search-input:focus { border-color: var(--accent); width: 220px; }
   .search-input::placeholder { color: var(--text-tertiary); }
 
   /* ── Table ── */
-  .table-wrap { padding: 16px 24px 20px; overflow-x: auto; }
+  .table-wrap { padding: 12px 24px 18px; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
   thead th {
-    text-align: left; padding: 10px 12px;
-    font-size: 11px; font-weight: 600; color: var(--text-tertiary);
-    text-transform: uppercase; letter-spacing: 0.3px;
+    text-align: left; padding: 8px 12px 10px;
+    font-size: 10px; font-weight: 600; color: var(--text-tertiary);
     border-bottom: 1px solid var(--border);
   }
   tbody td {
-    padding: 13px 12px; font-size: 13px;
-    border-bottom: 1px solid var(--border); vertical-align: middle;
+    padding: 12px 12px; font-size: 13px;
+    border-bottom: 1px solid rgba(255,255,255,0.03); vertical-align: middle;
   }
   tbody tr:last-child td { border-bottom: none; }
-  tbody tr:hover td { background: var(--bg); }
+  tbody tr:hover td { background: var(--surface-alt); }
 
-  .fund-name { font-weight: 600; font-size: 13px; }
-  .fund-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
-
-  .val-up { color: var(--green); font-variant-numeric: tabular-nums; }
-  .val-down { color: var(--red); font-variant-numeric: tabular-nums; }
-  .val-neutral { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .fname { font-weight: 600; }
+  .fmeta { font-size: 11px; color: var(--text-tertiary); margin-top: 1px; }
+  .v-up { color: var(--up); font-variant-numeric: tabular-nums; }
+  .v-down { color: var(--down); font-variant-numeric: tabular-nums; }
+  .v-dim { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
   th.sortable { cursor: pointer; user-select: none; }
-  th.sortable::after { content: " ↕"; opacity: 0.25; font-size: 10px; }
-  th.sortable.asc::after { content: " ↑"; opacity: 0.8; }
-  th.sortable.desc::after { content: " ↓"; opacity: 0.8; }
+  th.sortable::after { content: " ↕"; opacity: 0.2; }
+  th.sortable.asc::after { content: " ↑"; opacity: 0.7; }
+  th.sortable.desc::after { content: " ↓"; opacity: 0.7; }
 
   /* ── Badges ── */
-  .badge {
-    display: inline-flex; padding: 3px 10px; border-radius: 20px;
-    font-size: 11px; font-weight: 600; white-space: nowrap;
-  }
-  .badge-green { background: var(--green-bg); color: var(--green); }
-  .badge-red { background: var(--red-bg); color: var(--red); }
-  .badge-amber { background: var(--amber-bg); color: var(--amber); }
-  .badge-blue { background: var(--accent-dim); color: var(--accent); }
+  .badge { display: inline-flex; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+  .badge-up { background: var(--up-bg); color: var(--up); }
+  .badge-down { background: var(--down-bg); color: var(--down); }
+  .badge-warn { background: rgba(245,158,11,0.1); color: #f59e0b; }
+  .badge-dim { background: var(--accent-dim); color: var(--accent); }
 
-  .view-panel { display: flex; flex-direction: column; gap: 24px; }
+  .view-panel { display: flex; flex-direction: column; gap: 20px; }
   .view-panel[hidden] { display: none; }
 
   @media (max-width: 640px) {
-    .app { padding: 20px 16px 40px; gap: 16px; }
+    .app { padding: 20px 16px 48px; gap: 14px; }
     .cards { grid-template-columns: 1fr; }
     .header { flex-direction: column; align-items: flex-start; gap: 12px; }
     .header h1 { font-size: 22px; }
-    .card { padding: 18px 20px; }
+    .card { padding: 18px; }
     .card-value { font-size: 26px; }
-    .table-wrap { padding: 12px 16px 16px; }
-    thead th, tbody td { padding: 10px 8px; font-size: 12px; }
-    .panel-head { flex-direction: column; padding: 18px 20px 0; }
-    .filters { flex-direction: column; align-items: stretch; padding: 12px 20px 0; }
-    .filter-right { flex-direction: column; align-items: stretch; }
+    .table-wrap { padding: 10px 14px 14px; }
+    .panel-head { flex-direction: column; padding: 16px 18px 0; }
+    .filters { flex-direction: column; align-items: stretch; padding: 12px 18px 0; }
+    .fright { flex-direction: column; align-items: stretch; }
     .search-input, .search-input:focus { width: 100%; }
+    thead th, tbody td { padding: 10px 8px; font-size: 12px; }
   }
 </style>
 </head>
-<body data-theme="dark">
+<body>
 
 <main class="app">
   <header class="header">
-    <div>
-      <h1>QDII 溢价监控</h1>
-      <p>实时净值 · 场内溢价率 · 每分钟自动刷新</p>
-    </div>
-    <div class="header-actions">
-      <div class="theme-toggle" id="themeToggle" role="radiogroup" aria-label="切换主题">
-        <button class="theme-btn active" data-v="dark" aria-label="深色主题">
-          <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>
+    <h1>QDII 溢价监控</h1>
+    <div class="header-right">
+      <div class="th-toggle" id="themeToggle">
+        <button class="th-btn on" data-v="dark" aria-label="深色">
+          <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
         </button>
-        <button class="theme-btn" data-v="light" aria-label="浅色主题">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"></path></svg>
+        <button class="th-btn" data-v="light" aria-label="浅色">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/></svg>
         </button>
       </div>
     </div>
   </header>
 
-  <div class="tabs" id="viewTabs">
-    <button class="tab view-tab active" data-view="premium">场内溢价</button>
-    <button class="tab view-tab" data-view="quota">场外额度</button>
+  <div class="v-tabs" id="viewTabs">
+    <button class="v-tab active" data-view="premium">场内溢价</button>
+    <button class="v-tab" data-view="quota">场外额度</button>
   </div>
 
   <!-- ── Premium View ── -->
@@ -260,17 +204,17 @@
     <section class="cards">
       <div class="card">
         <div class="card-label">监控基金数</div>
-        <div class="card-value neutral" id="fundCount">—</div>
+        <div class="card-value" id="fundCount">—</div>
         <div class="card-note">纳斯达克 · 标普500 · 美国50</div>
       </div>
       <div class="card">
         <div class="card-label">最高溢价</div>
-        <div class="card-value neutral" id="maxPremium">—</div>
+        <div class="card-value" id="maxPremium">—</div>
         <div class="card-note" id="maxPremiumNote">等待数据</div>
       </div>
       <div class="card">
         <div class="card-label">最大折价</div>
-        <div class="card-value neutral" id="minPremium">—</div>
+        <div class="card-value" id="minPremium">—</div>
         <div class="card-note" id="minPremiumNote">等待数据</div>
       </div>
     </section>
@@ -279,29 +223,27 @@
       <div class="panel-head">
         <div>
           <h2>基金列表</h2>
-          <p>实时口径优先 · 缺失时回退最新净值估算</p>
+          <div class="meta">实时口径优先 · 缺失时回退最新净值估算</div>
         </div>
         <div class="panel-actions">
-          <div class="status-dot" id="fetchStatus">加载中</div>
+          <div class="live-dot loading" id="fetchStatus">加载中</div>
           <button class="btn" id="refreshButton">刷新</button>
         </div>
       </div>
-
       <div class="filters">
-        <div class="filter-tabs">
-          <button class="filter-tab index-tab active" data-index-type="all">全部</button>
-          <button class="filter-tab index-tab" data-index-type="nasdaq">纳斯达克</button>
-          <button class="filter-tab index-tab" data-index-type="sp500">标普500</button>
-          <button class="filter-tab index-tab" data-index-type="us50">美国50</button>
+        <div class="ftabs">
+          <button class="ftab index-tab active" data-index-type="all">全部</button>
+          <button class="ftab index-tab" data-index-type="nasdaq">纳斯达克</button>
+          <button class="ftab index-tab" data-index-type="sp500">标普500</button>
+          <button class="ftab index-tab" data-index-type="us50">美国50</button>
         </div>
-        <div class="filter-right">
+        <div class="fright">
           <div class="search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input class="search-input" id="qdiiSearchInput" type="text" placeholder="搜索代码或名称">
           </div>
         </div>
       </div>
-
       <div class="table-wrap">
         <table>
           <thead>
@@ -310,6 +252,7 @@
               <th class="sortable" data-sort="price">价格</th>
               <th class="sortable" data-sort="nav">参考净值</th>
               <th class="sortable desc" data-sort="premium">溢价率</th>
+              <th>总费率</th>
               <th>状态</th>
             </tr>
           </thead>
@@ -324,17 +267,17 @@
     <section class="cards">
       <div class="card">
         <div class="card-label">场外基金数</div>
-        <div class="card-value neutral" id="quotaFundCount">—</div>
+        <div class="card-value" id="quotaFundCount">—</div>
         <div class="card-note">宽基被动美股 QDII</div>
       </div>
       <div class="card">
         <div class="card-label">可申购数量</div>
-        <div class="card-value neutral" id="quotaOpenCount">—</div>
+        <div class="card-value" id="quotaOpenCount">—</div>
         <div class="card-note" id="quotaOpenNote">等待数据</div>
       </div>
       <div class="card">
         <div class="card-label">最高单日额度</div>
-        <div class="card-value neutral" id="quotaMaxAmount">—</div>
+        <div class="card-value" id="quotaMaxAmount">—</div>
         <div class="card-note" id="quotaMaxNote">等待数据</div>
       </div>
     </section>
@@ -343,25 +286,23 @@
       <div class="panel-head">
         <div>
           <h2>场外申购额度</h2>
-          <p>宽基指数场外 QDII 当日申购额度</p>
+          <div class="meta">宽基指数场外 QDII 当日申购额度</div>
         </div>
         <div class="panel-actions">
-          <div class="status-dot" id="quotaStatus">待刷新</div>
+          <div class="live-dot" id="quotaStatus">待刷新</div>
           <button class="btn" id="quotaRefreshButton">刷新</button>
         </div>
       </div>
-
       <div class="filters">
-        <div class="filter-tabs">
-          <button class="filter-tab quota-tab active" data-quota-type="all">全部</button>
-          <button class="filter-tab quota-tab" data-quota-type="nasdaq">纳斯达克</button>
-          <button class="filter-tab quota-tab" data-quota-type="sp500">标普500</button>
+        <div class="ftabs">
+          <button class="ftab quota-tab active" data-quota-type="all">全部</button>
+          <button class="ftab quota-tab" data-quota-type="nasdaq">纳斯达克</button>
+          <button class="ftab quota-tab" data-quota-type="sp500">标普500</button>
         </div>
-        <div class="filter-right">
-          <button class="switch-btn quota-option" data-quota-option="showPaused" aria-pressed="false">显示暂停</button>
+        <div class="fright">
+          <button class="switch quota-option active" data-quota-option="showPaused" aria-pressed="true">显示暂停</button>
         </div>
       </div>
-
       <div class="table-wrap">
         <table>
           <thead>
@@ -369,7 +310,7 @@
               <th>基金名称 / 代码</th>
               <th>申购状态</th>
               <th>单日额度</th>
-              <th>持有费用</th>
+              <th>总费率</th>
               <th>更新时间</th>
             </tr>
           </thead>
@@ -404,454 +345,144 @@ const qdiiList = [
 ];
 
 const otcQdiiList = [
-  { name: "华夏纳斯达克100联接A", indexType: "nasdaq", keywords: ["华夏", "纳斯达克100", "联接"], shareClass: "A" },
-  { name: "华夏纳斯达克100联接C", indexType: "nasdaq", keywords: ["华夏", "纳斯达克100", "联接"], shareClass: "C" },
-  { name: "易方达纳斯达克100联接A", indexType: "nasdaq", keywords: ["易方达", "纳斯达克100", "联接"], shareClass: "A" },
-  { name: "易方达纳斯达克100联接C", indexType: "nasdaq", keywords: ["易方达", "纳斯达克100", "联接"], shareClass: "C" },
-  { name: "广发纳斯达克100A", indexType: "nasdaq", keywords: ["广发", "纳斯达克100"], shareClass: "A" },
-  { name: "广发纳斯达克100C", indexType: "nasdaq", keywords: ["广发", "纳斯达克100"], shareClass: "C" },
-  { name: "国泰纳斯达克100联接A", indexType: "nasdaq", keywords: ["国泰", "纳斯达克100"], shareClass: "A" },
-  { name: "国泰纳斯达克100联接C", indexType: "nasdaq", keywords: ["国泰", "纳斯达克100"], shareClass: "C" },
-  { name: "招商纳斯达克100联接A", indexType: "nasdaq", keywords: ["招商", "纳斯达克100"], shareClass: "A" },
-  { name: "招商纳斯达克100联接C", indexType: "nasdaq", keywords: ["招商", "纳斯达克100"], shareClass: "C" },
-  { name: "汇添富纳斯达克100联接A", indexType: "nasdaq", keywords: ["汇添富", "纳斯达克100"], shareClass: "A" },
-  { name: "汇添富纳斯达克100联接C", indexType: "nasdaq", keywords: ["汇添富", "纳斯达克100"], shareClass: "C" },
-  { name: "南方纳斯达克100联接A", indexType: "nasdaq", keywords: ["南方", "纳斯达克100"], shareClass: "A" },
-  { name: "南方纳斯达克100联接C", indexType: "nasdaq", keywords: ["南方", "纳斯达克100"], shareClass: "C" },
-  { fundCode: "021000", name: "南方纳斯达克100指数发起(QDII)I", indexType: "nasdaq", keywords: ["南方", "纳斯达克100"], shareClass: "I" },
-  { name: "博时纳斯达克100联接A", indexType: "nasdaq", keywords: ["博时", "纳斯达克100", "联接"], shareClass: "A" },
-  { name: "博时纳斯达克100联接C", indexType: "nasdaq", keywords: ["博时", "纳斯达克100", "联接"], shareClass: "C" },
-  { name: "博时纳斯达克100联接E", indexType: "nasdaq", keywords: ["博时", "纳斯达克100", "联接"], shareClass: "E" },
-  { name: "华夏标普500联接A", indexType: "sp500", keywords: ["华夏", "标普500", "联接"], shareClass: "A" },
-  { name: "华夏标普500联接C", indexType: "sp500", keywords: ["华夏", "标普500", "联接"], shareClass: "C" },
-  { name: "易方达标普500联接A", indexType: "sp500", keywords: ["易方达", "标普500"], shareClass: "A" },
-  { name: "易方达标普500联接C", indexType: "sp500", keywords: ["易方达", "标普500"], shareClass: "C" },
-  { name: "南方标普500联接A", indexType: "sp500", keywords: ["南方", "标普500"], shareClass: "A" },
-  { name: "南方标普500联接C", indexType: "sp500", keywords: ["南方", "标普500"], shareClass: "C" },
-  { name: "博时标普500联接A", indexType: "sp500", keywords: ["博时", "标普500", "联接"], shareClass: "A" },
-  { name: "博时标普500联接C", indexType: "sp500", keywords: ["博时", "标普500", "联接"], shareClass: "C" },
-  { fundCode: "018738", name: "博时标普500ETF联接E(人民币)", indexType: "sp500", keywords: ["博时", "标普500", "联接"], shareClass: "E" },
-  { name: "嘉实标普500联接A", indexType: "sp500", keywords: ["嘉实", "标普500", "联接"], shareClass: "A" },
-  { name: "嘉实标普500联接C", indexType: "sp500", keywords: ["嘉实", "标普500", "联接"], shareClass: "C" },
-  { name: "摩根标普500指数A", indexType: "sp500", keywords: ["摩根", "标普500"], shareClass: "A", aliases: [["上投摩根", "标普500"]] },
-  { name: "摩根标普500指数C", indexType: "sp500", keywords: ["摩根", "标普500"], shareClass: "C", aliases: [["上投摩根", "标普500"]] },
-  { name: "天弘标普500发起A", indexType: "sp500", keywords: ["天弘", "标普500"], shareClass: "A" },
-  { name: "天弘标普500发起C", indexType: "sp500", keywords: ["天弘", "标普500"], shareClass: "C" }
+  { name: "华夏纳斯达克100联接A", indexType: "nasdaq", keywords: ["华夏","纳斯达克100","联接"], shareClass: "A" },
+  { name: "华夏纳斯达克100联接C", indexType: "nasdaq", keywords: ["华夏","纳斯达克100","联接"], shareClass: "C" },
+  { name: "易方达纳斯达克100联接A", indexType: "nasdaq", keywords: ["易方达","纳斯达克100","联接"], shareClass: "A" },
+  { name: "易方达纳斯达克100联接C", indexType: "nasdaq", keywords: ["易方达","纳斯达克100","联接"], shareClass: "C" },
+  { name: "广发纳斯达克100A", indexType: "nasdaq", keywords: ["广发","纳斯达克100"], shareClass: "A" },
+  { name: "广发纳斯达克100C", indexType: "nasdaq", keywords: ["广发","纳斯达克100"], shareClass: "C" },
+  { name: "国泰纳斯达克100联接A", indexType: "nasdaq", keywords: ["国泰","纳斯达克100"], shareClass: "A" },
+  { name: "国泰纳斯达克100联接C", indexType: "nasdaq", keywords: ["国泰","纳斯达克100"], shareClass: "C" },
+  { name: "招商纳斯达克100联接A", indexType: "nasdaq", keywords: ["招商","纳斯达克100"], shareClass: "A" },
+  { name: "招商纳斯达克100联接C", indexType: "nasdaq", keywords: ["招商","纳斯达克100"], shareClass: "C" },
+  { name: "汇添富纳斯达克100联接A", indexType: "nasdaq", keywords: ["汇添富","纳斯达克100"], shareClass: "A" },
+  { name: "汇添富纳斯达克100联接C", indexType: "nasdaq", keywords: ["汇添富","纳斯达克100"], shareClass: "C" },
+  { name: "南方纳斯达克100联接A", indexType: "nasdaq", keywords: ["南方","纳斯达克100"], shareClass: "A" },
+  { name: "南方纳斯达克100联接C", indexType: "nasdaq", keywords: ["南方","纳斯达克100"], shareClass: "C" },
+  { fundCode: "021000", name: "南方纳斯达克100指数发起(QDII)I", indexType: "nasdaq", keywords: ["南方","纳斯达克100"], shareClass: "I" },
+  { name: "博时纳斯达克100联接A", indexType: "nasdaq", keywords: ["博时","纳斯达克100","联接"], shareClass: "A" },
+  { name: "博时纳斯达克100联接C", indexType: "nasdaq", keywords: ["博时","纳斯达克100","联接"], shareClass: "C" },
+  { name: "博时纳斯达克100联接E", indexType: "nasdaq", keywords: ["博时","纳斯达克100","联接"], shareClass: "E" },
+  { name: "华夏标普500联接A", indexType: "sp500", keywords: ["华夏","标普500","联接"], shareClass: "A" },
+  { name: "华夏标普500联接C", indexType: "sp500", keywords: ["华夏","标普500","联接"], shareClass: "C" },
+  { name: "易方达标普500联接A", indexType: "sp500", keywords: ["易方达","标普500"], shareClass: "A" },
+  { name: "易方达标普500联接C", indexType: "sp500", keywords: ["易方达","标普500"], shareClass: "C" },
+  { name: "南方标普500联接A", indexType: "sp500", keywords: ["南方","标普500"], shareClass: "A" },
+  { name: "南方标普500联接C", indexType: "sp500", keywords: ["南方","标普500"], shareClass: "C" },
+  { name: "博时标普500联接A", indexType: "sp500", keywords: ["博时","标普500","联接"], shareClass: "A" },
+  { name: "博时标普500联接C", indexType: "sp500", keywords: ["博时","标普500","联接"], shareClass: "C" },
+  { fundCode: "018738", name: "博时标普500ETF联接E(人民币)", indexType: "sp500", keywords: ["博时","标普500","联接"], shareClass: "E" },
+  { name: "嘉实标普500联接A", indexType: "sp500", keywords: ["嘉实","标普500","联接"], shareClass: "A" },
+  { name: "嘉实标普500联接C", indexType: "sp500", keywords: ["嘉实","标普500","联接"], shareClass: "C" },
+  { name: "摩根标普500指数A", indexType: "sp500", keywords: ["摩根","标普500"], shareClass: "A", aliases: [["上投摩根","标普500"]] },
+  { name: "摩根标普500指数C", indexType: "sp500", keywords: ["摩根","标普500"], shareClass: "C", aliases: [["上投摩根","标普500"]] },
+  { name: "天弘标普500发起A", indexType: "sp500", keywords: ["天弘","标普500"], shareClass: "A" },
+  { name: "天弘标普500发起C", indexType: "sp500", keywords: ["天弘","标普500"], shareClass: "C" }
 ];
 
-const holdingFeeOverrides = {
-  "015299": "管 0.60% / 托 0.20% / 销 0.00%", "015300": "管 0.60% / 托 0.20% / 销 0.30%",
-  "016452": "管 0.50% / 托 0.15% / 销 0.00%", "016453": "管 0.50% / 托 0.15% / 销 0.10%",
-  "016055": "管 0.50% / 托 0.15% / 销 0.00%", "016057": "管 0.50% / 托 0.15% / 销 0.30%",
-  "018064": "管 0.60% / 托 0.15% / 销 0.00%", "018065": "管 0.60% / 托 0.15% / 销 0.30%",
-  "018966": "管 0.50% / 托 0.15% / 销 0.00%", "018967": "管 0.50% / 托 0.15% / 销 0.40%",
-  "019547": "管 0.50% / 托 0.15% / 销 0.00%", "019548": "管 0.50% / 托 0.15% / 销 0.40%",
-  "017641": "管 0.50% / 托 0.15% / 销 0.00%", "019305": "管 0.50% / 托 0.15% / 销 0.30%",
-  "018738": "管 0.60% / 托 0.20% / 销 0.01%", "021000": "管 0.50% / 托 0.15% / 销 0.01%",
-  "050025": "管 0.60% / 托 0.20% / 销 0.00%", "006075": "管 0.60% / 托 0.20% / 销 0.35%",
-  "161125": "管 0.80% / 托 0.20% / 销 0.00%", "012860": "管 0.80% / 托 0.20% / 销 0.35%",
-  "161130": "管 0.50% / 托 0.10% / 销 0.00%", "012870": "管 0.50% / 托 0.10% / 销 0.30%",
-  "270042": "管 0.80% / 托 0.20% / 销 0.00%", "006479": "管 0.80% / 托 0.20% / 销 0.20%"
-};
-
+const holdingFeeOverrides = {"015299":"管 0.60% / 托 0.20% / 销 0.00%","015300":"管 0.60% / 托 0.20% / 销 0.30%","016452":"管 0.50% / 托 0.15% / 销 0.00%","016453":"管 0.50% / 托 0.15% / 销 0.10%","016055":"管 0.50% / 托 0.15% / 销 0.00%","016057":"管 0.50% / 托 0.15% / 销 0.30%","018064":"管 0.60% / 托 0.15% / 销 0.00%","018065":"管 0.60% / 托 0.15% / 销 0.30%","018966":"管 0.50% / 托 0.15% / 销 0.00%","018967":"管 0.50% / 托 0.15% / 销 0.40%","019547":"管 0.50% / 托 0.15% / 销 0.00%","019548":"管 0.50% / 托 0.15% / 销 0.40%","017641":"管 0.50% / 托 0.15% / 销 0.00%","019305":"管 0.50% / 托 0.15% / 销 0.30%","018738":"管 0.60% / 托 0.20% / 销 0.01%","021000":"管 0.50% / 托 0.15% / 销 0.01%","050025":"管 0.60% / 托 0.20% / 销 0.00%","006075":"管 0.60% / 托 0.20% / 销 0.35%","161125":"管 0.80% / 托 0.20% / 销 0.00%","012860":"管 0.80% / 托 0.20% / 销 0.35%","161130":"管 0.50% / 托 0.10% / 销 0.00%","012870":"管 0.50% / 托 0.10% / 销 0.30%","270042":"管 0.80% / 托 0.20% / 销 0.00%","006479":"管 0.80% / 托 0.20% / 销 0.20%"};
 const quotaOverrides = {};
 const AUTO_REFRESH_MS = 60 * 1000;
 let isRefreshing = false, isQuotaRefreshing = false, quotaLoaded = false;
 let activeView = "premium", qdiiData = [], quotaData = [];
 let currentQdiiFilter = "all", currentQuotaFilter = "all";
-let quotaOptions = { showPaused: false };
+let quotaOptions = { showPaused: true };
 let currentQdiiSearch = "", currentQdiiSort = { key: "premium", desc: true };
-let fundSearchRows, resolvedOtcQdiiList, quotaCache, quotaCacheAt = 0;
+let fundSearchRows, resolvedOtcQdiiList, quotaCache, quotaCacheAt = 0, qdiiFeeCache = {}, isQdiiFeeRefreshing = false;
 let eastmoneyScriptQueue = Promise.resolve();
 const manualRefreshTimes = {};
 
-function applyTheme(theme) {
-  document.body.dataset.theme = theme;
-  document.querySelectorAll("#themeToggle .theme-btn").forEach(s => s.classList.toggle("active", s.dataset.v === theme));
-  localStorage.setItem("qdii-theme", theme);
-}
-
-function formatPercent(value) {
-  if (typeof value !== "number" || Number.isNaN(value)) return "--";
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-function getTrendClass(value) {
-  if (typeof value !== "number" || Number.isNaN(value)) return "neutral";
-  if (value > 0) return "up"; if (value < 0) return "down"; return "neutral";
-}
-
-function formatShortDate(value) {
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return "--";
-  return `${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;
-}
-
-function formatDateTime(value) {
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return "--";
-  return value.toLocaleString("zh-CN", { month:"2-digit", day:"2-digit", hour12:false, hour:"2-digit", minute:"2-digit" });
-}
-
-function normalizeText(value) { return value === undefined || value === null ? "" : String(value).trim(); }
+function fmtPct(v) { if (typeof v !== "number" || Number.isNaN(v)) return "--"; return `${v>0?"+":""}${v.toFixed(2)}%`; }
+function trend(v) { if (typeof v !== "number" || Number.isNaN(v)) return "dim"; if (v>0) return "up"; if (v<0) return "down"; return "dim"; }
+function fmtDate(v) { if (!(v instanceof Date) || Number.isNaN(v.getTime())) return "--"; return `${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`; }
+function fmtDT(v) { if (!(v instanceof Date) || Number.isNaN(v.getTime())) return "--"; return v.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour12:false,hour:"2-digit",minute:"2-digit"}); }
+function nt(v) { return v===undefined||v===null?"":String(v).trim(); }
 
 function collectPlainTexts(value) {
   if (value === undefined || value === null) return [];
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") { const t = normalizeText(value); return t ? [t] : []; }
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") { const t = nt(value); return t?[t]:[]; }
   if (Array.isArray(value)) return value.flatMap(collectPlainTexts);
-  if (typeof value === "object") return Object.entries(value).flatMap(([k, v]) => v === undefined || v === null ? [] : typeof v === "object" ? collectPlainTexts(v) : normalizeText(v) ? [`${k}:${normalizeText(v)}`] : []);
+  if (typeof value === "object") return Object.entries(value).flatMap(([k,v])=>v===undefined||v===null?[]:typeof v==="object"?collectPlainTexts(v):nt(v)?[`${k}:${nt(v)}`]:[]);
   return [];
 }
 
-function normalizeFundName(value) {
-  return normalizeText(value).replace(/纳指100|纳指|NASDAQ100|NASDAQ/g,"纳斯达克100").replace(/S&P500|SP500|标普五百/g,"标普500").replace(/[（）()]/g,"").replace(/人民币|美元现汇|美元|份额|基金|证券投资|指数|发起式|QDII|LOF|ETF|A类|C类/g,"").replace(/\s+/g,"");
-}
-
-function cleanStatusText(text) {
-  const v = normalizeText(text).replace(/^[^:：]*[:：]/, "");
-  const m = v.match(/(暂停申购|开放申购|限制大额申购|暂停大额申购|限大额申购|可申购|不可申购|申购关闭|申购开放)/);
-  return m ? m[1] : v;
-}
-
-function parseAmountValue(text) {
-  const v = normalizeText(text).replace(/,/g, "");
-  if (!v || v === "--") return undefined;
-  const m = v.match(/(\d+(?:\.\d+)?)/); if (!m) return undefined;
-  const a = parseFloat(m[1]); if (!Number.isFinite(a)) return undefined;
-  if (v.includes("亿")) return a * 100000000; if (v.includes("万")) return a * 10000; return a;
-}
-
-function formatAmountLabel(value, fallback) {
-  if (typeof value !== "number" || Number.isNaN(value)) return normalizeText(fallback) || "未披露";
-  if (value >= 100000000) return `${(value/100000000).toFixed(2)}亿`;
-  if (value >= 10000) return `${(value/10000).toFixed(0)}万`;
-  return `${value.toFixed(value>=100?0:2)}元`;
-}
-
-function parsePercentValue(value) { const t = normalizeText(value).replace(/%/g,""); if (!t||t==="--") return undefined; const n = parseFloat(t); return Number.isFinite(n)?n:undefined; }
-function formatFeePercent(value) { const p = parsePercentValue(value); return typeof p!=="number"?"":`${p.toFixed(p>=1?2:3)}%`; }
-
-function pickFeeByLabel(text, labels) {
-  for (const l of labels) { const p = new RegExp(`${l}[^0-9%]{0,16}([0-9]+(?:\\.\\d+)?\\s*%)`); const m = text.match(p); if (m) return formatFeePercent(m[1]); }
-  return "";
-}
+function nfn(v) { return nt(v).replace(/纳指100|纳指|NASDAQ100|NASDAQ/g,"纳斯达克100").replace(/S&P500|SP500|标普五百/g,"标普500").replace(/[（）()]/g,"").replace(/人民币|美元现汇|美元|份额|基金|证券投资|指数|发起式|QDII|LOF|ETF|A类|C类/g,"").replace(/\s+/g,""); }
+function cleanStatus(t) { const v=nt(t).replace(/^[^:：]*[:：]/,""); const m=v.match(/(暂停申购|开放申购|限制大额申购|暂停大额申购|限大额申购|可申购|不可申购|申购关闭|申购开放)/); return m?m[1]:v; }
+function parseAmt(t) { const v=nt(t).replace(/,/g,""); if(!v||v==="--")return; const m=v.match(/(\d+(?:\.\d+)?)/); if(!m)return; const a=parseFloat(m[1]); if(!Number.isFinite(a))return; if(v.includes("亿"))return a*1e8; if(v.includes("万"))return a*1e4; return a; }
+function fmtAmt(v,fb) { if(typeof v!=="number"||Number.isNaN(v))return nt(fb)||"未披露"; if(v>=1e8)return `${(v/1e8).toFixed(2)}亿`; if(v>=1e4)return `${(v/1e4).toFixed(0)}万`; return `${v.toFixed(v>=100?0:2)}元`; }
+function parsePct(v) { const t=nt(v).replace(/%/g,""); if(!t||t==="--")return; const n=parseFloat(t); return Number.isFinite(n)?n:undefined; }
+function fmtFee(v) { const p=parsePct(v); return typeof p!=="number"?"":`${p.toFixed(p>=1?2:3)}%`; }
+function pickFee(t,ls) { for(const l of ls){const p=new RegExp(`${l}[^0-9%]{0,16}([0-9]+(?:\\.\\d+)?\\s*%)`);const m=t.match(p);if(m)return fmtFee(m[1]);} return""; }
 
 function extractHoldingFeeText(data, rawText) {
-  const manage = formatFeePercent(pickFirstText(data,["MGREXP"])), custody = formatFeePercent(pickFirstText(data,["TRUSTEXP"])), sales = formatFeePercent(pickFirstText(data,["SALESEXP"]));
-  if (manage||custody||sales) { const p=[]; if(manage)p.push(`管 ${manage}`); if(custody)p.push(`托 ${custody}`); if(sales)p.push(`销 ${sales}`); return p.join(" / "); }
-  const ft = [findTextsByPattern(data,/管理费|托管费|销售服务费|服务费|费率|MANAGE|TRUSTEE|SALE/i).join(" / "),rawText].join(" / ");
-  const m2=pickFeeByLabel(ft,["管理费率","管理费","MANAGEFEERATE","MANAGERATE"]),c2=pickFeeByLabel(ft,["托管费率","托管费","TRUSTEEFEERATE","CUSTODYRATE"]),s2=pickFeeByLabel(ft,["销售服务费率","销售服务费","服务费率","SERVICEFEERATE","SALERATE"]);
-  const p2=[]; if(m2)p2.push(`管 ${m2}`); if(c2)p2.push(`托 ${c2}`); if(s2)p2.push(`销 ${s2}`); return p2.join(" / ")||"--";
+  const m=fmtFee(pickFirstText(data,["MGREXP"])),c=fmtFee(pickFirstText(data,["TRUSTEXP"])),s=fmtFee(pickFirstText(data,["SALESEXP"]));
+  if(m||c||s){const p=[];if(m)p.push(`管 ${m}`);if(c)p.push(`托 ${c}`);if(s)p.push(`销 ${s}`);return p.join(" / ");}
+  const ft=[findTextsByPattern(data,/管理费|托管费|销售服务费|服务费|费率|MANAGE|TRUSTEE|SALE/i).join(" / "),rawText].join(" / ");
+  const m2=pickFee(ft,["管理费率","管理费","MANAGEFEERATE","MANAGERATE"]),c2=pickFee(ft,["托管费率","托管费","TRUSTEEFEERATE","CUSTODYRATE"]),s2=pickFee(ft,["销售服务费率","销售服务费","服务费率","SERVICEFEERATE","SALERATE"]);
+  const p2=[];if(m2)p2.push(`管 ${m2}`);if(c2)p2.push(`托 ${c2}`);if(s2)p2.push(`销 ${s2}`);return p2.join(" / ")||"--";
 }
+function getHoldingFeeText(item, pt) { const v=nt(pt); if(v&&v!=="--")return v; return holdingFeeOverrides[item.fundCode]||"--"; }
+function calcFee(t) { if(!t||t==="--")return"--"; const m=t.match(/(\d+\.?\d*)%/g); if(!m||!m.length)return t; return `${m.reduce((s,v)=>s+parseFloat(v),0).toFixed(2)}%`; }
+async function fetchJson(url) { const c=new AbortController(); const t=setTimeout(()=>c.abort(),6000); try{const r=await fetch(url,{signal:c.signal,headers:{"Accept":"application/json, text/plain, */*"}});const txt=await r.text();return JSON.parse(txt.replace(/^[^(]*\((.*)\);?$/s,"$1").trim());}catch(e){return loadJsonp(url,6000);}finally{clearTimeout(t);} }
+function loadJsonp(url,to=6000){return new Promise((resolve,reject)=>{const cb=`__q_${Date.now()}_${Math.random().toString(16).slice(2)}`,s=document.createElement("script"),sep=url.includes("?")?"&":"?";s.src=`${url}${sep}callback=${cb}`;s.async=true;const t=setTimeout(()=>{cleanup();reject(new Error("timeout"));},to);const cleanup=()=>{clearTimeout(t);delete window[cb];s.remove();};window[cb]=d=>{cleanup();resolve(d);};s.onerror=()=>{cleanup();reject(new Error("failed"));};document.head.appendChild(s);});}
+function cleanupFundSearchGlobals(){try{delete window.r}catch(e){window.r=undefined}}
+function loadEastmoneyFundSearchRows(){if(fundSearchRows)return Promise.resolve(fundSearchRows);return new Promise((resolve,reject)=>{cleanupFundSearchGlobals();const s=document.createElement("script");s.src=`https://fund.eastmoney.com/js/fundcode_search.js?v=${Date.now()}`;s.async=true;s.onload=()=>{const table=Array.isArray(window.r)?window.r:Object.values(window).find(v=>Array.isArray(v)&&Array.isArray(v[0])&&/^\d{6}$/.test(String(v[0][0])));const rows=Array.isArray(table)?table.map(r=>({code:nt(r[0]),pinyin:nt(r[1]),name:nt(r[2]),type:nt(r[3])})):[];cleanupFundSearchGlobals();s.remove();fundSearchRows=rows;resolve(rows);};s.onerror=()=>{cleanupFundSearchGlobals();s.remove();reject(new Error("failed"));};document.head.appendChild(s);});}
+function matchesShareClass(name,sc){if(!sc)return true;if(hasDisallowedShareClass(name))return false;if(sc==="A"&&!/C(?:类|人民币)?$|C类|C人民币/.test(name))return true;const p=new RegExp(`${sc}\\s*(?:类|人民币|\\(人民币\\)|（人民币）)?$`,"i");return p.test(name)||name.includes(`${sc}类`)||name.includes(`${sc}人民币`);}
+function hasDisallowedShareClass(name){return /美元|现汇|现钞|美汇|美钞/.test(name);}
+function isAllowedOtcFundName(name){if(hasDisallowedShareClass(name))return false;if(/场内|交易型开放式|ETF基金$|ETF$/.test(name))return false;if(/ETF|LOF/.test(name)&&!/联接|连接|QDII-LOF|LOF\)|LOF）/.test(name))return false;return true;}
+function inferIndexType(name){const n=nfn(name);if(n.includes("纳斯达克100"))return"nasdaq";if(n.includes("标普500"))return"sp500";return"";}
+function inferShareClass(name){if(/D(?:类|人民币)?$|D类|D人民币/.test(name))return"D";if(/H(?:类|人民币)?$|H类|H人民币/.test(name))return"H";if(/Y(?:类|人民币)?$|Y类|Y人民币/.test(name))return"Y";if(/B(?:类|人民币)?$|B类|B人民币/.test(name))return"B";if(/I(?:类|人民币)?$|I类|I人民币|I\(人民币\)|I（人民币）/.test(name))return"I";if(/E(?:类|人民币)?$|E类|E人民币|E\(人民币\)|E（人民币）/.test(name))return"E";if(/C(?:类|人民币)?$|C类|C人民币/.test(name))return"C";if(/A(?:类|人民币)?$|A类|A人民币/.test(name))return"A";return"A";}
+function isBroadPassiveOtcQdiiName(name){const it=inferIndexType(name);if(!it||!isAllowedOtcFundName(name))return false;if(!/[ABCDEHIY](?:类|人民币)?$|[ABCDEHIY]类|[ABCDEHIY]人民币|[EI]\(人民币\)|[EI]（人民币）/.test(name))return false;if(!matchesShareClass(name,inferShareClass(name)))return false;if(/生物科技|医疗|医药|消费|信息科技|科技|半导体|互联网|1000|中国|港股|越南|印度|德国|法国|日本|农业|油气|黄金|资源|地产/.test(name))return false;return /QDII|FOF|联接|连接|LOF|人民币|指数|发起/.test(name);}
+function discoverOtcQdiiFromRows(rows){return rows.filter(r=>isBroadPassiveOtcQdiiName(r.name)).map(r=>({fundCode:r.code,name:r.name,indexType:inferIndexType(r.name),shareClass:inferShareClass(r.name),discovered:true}));}
 
-function getHoldingFeeText(item, primaryText) { const v=normalizeText(primaryText); if(v&&v!=="--")return v; return holdingFeeOverrides[item.fundCode]||"--"; }
-function calcTotalHoldingFee(feeText) { if(!feeText||feeText==="--")return"--"; const m=feeText.match(/(\d+\.?\d*)%/g); if(!m||!m.length)return feeText; return `${m.reduce((s,v)=>s+parseFloat(v),0).toFixed(2)}%`; }
+function resolveFundFromRows(item,rows){if(item.fundCode)return item;const keywords=item.keywords||[],kgs=[keywords,...(item.aliases||[])];const matchKG=(n,g,l)=>{const ak=l?g.filter(k=>k!=="联接"):g;return ak.every(k=>n.includes(nfn(k)));};const score=r=>{const rn=r.name,nn=nfn(rn);let s=0;if(nn.includes("联接"))s+=8;if(/QDII|人民币/.test(rn))s+=4;if(rn.includes(item.shareClass))s+=3;if(/交易型开放式|ETF基金$|ETF$/.test(rn))s-=8;s-=Math.max(0,nn.length-nfn(item.name).length)*0.05;return s;};const cand=rows.filter(r=>{const n=nfn(r.name);return kgs.some(g=>matchKG(n,g,false))&&matchesShareClass(r.name,item.shareClass)&&isAllowedOtcFundName(r.name);}).sort((a,b)=>score(b)-score(a));if(!cand.length){const lc=rows.filter(r=>{const n=nfn(r.name);return kgs.some(g=>matchKG(n,g,true))&&matchesShareClass(r.name,item.shareClass)&&isAllowedOtcFundName(r.name);}).sort((a,b)=>score(b)-score(a));if(!lc.length)return item;return{...item,fundCode:lc[0].code,name:lc[0].name||item.name};}return{...item,fundCode:cand[0].code,name:cand[0].name||item.name};}
 
-async function fetchJson(url) {
-  const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),6000);
-  try {
-    const r=await fetch(url,{signal:ctrl.signal,headers:{"Accept":"application/json, text/plain, */*"}});
-    const txt=await r.text(); return JSON.parse(txt.replace(/^[^(]*\((.*)\);?$/s,"$1").trim());
-  } catch(e) { return loadJsonp(url,6000); } finally { clearTimeout(t); }
-}
+async function resolveOtcQdiiList(){if(resolvedOtcQdiiList)return resolvedOtcQdiiList;try{const rows=await loadEastmoneyFundSearchRows(),resolved=otcQdiiList.map(i=>resolveFundFromRows(i,rows)),discovered=discoverOtcQdiiFromRows(rows),seen=new Set();resolvedOtcQdiiList=[...resolved,...discovered].filter(i=>{const k=i.fundCode||`${i.indexType}-${i.name}`;if(seen.has(k))return false;seen.add(k);return true;});return resolvedOtcQdiiList;}catch(e){resolvedOtcQdiiList=otcQdiiList;return otcQdiiList;}}
 
-function loadJsonp(url, timeoutMs=6000) {
-  return new Promise((resolve,reject)=>{
-    const cb=`__qdiiJsonp_${Date.now()}_${Math.random().toString(16).slice(2)}`,s=document.createElement("script"),sep=url.includes("?")?"&":"?";
-    s.src=`${url}${sep}callback=${cb}`; s.async=true;
-    const t=setTimeout(()=>{cleanup();reject(new Error("JSONP timeout"));},timeoutMs);
-    const cleanup=()=>{clearTimeout(t);delete window[cb];s.remove();};
-    window[cb]=d=>{cleanup();resolve(d);}; s.onerror=()=>{cleanup();reject(new Error("JSONP failed"));};
-    document.head.appendChild(s);
-  });
-}
+function pickFirstText(source,keys){if(!source||typeof source!=="object")return"";for(const k of keys){const d=nt(source[k]);if(d)return d;const lk=Object.keys(source).find(x=>x.toLowerCase()===k.toLowerCase());if(lk){const v=nt(source[lk]);if(v)return v;}}return"";}
+function unwrapEastmoneyData(p){if(!p||typeof p!=="object")return{};if(p.Datas&&typeof p.Datas==="object")return Array.isArray(p.Datas)?(p.Datas[0]||{}):p.Datas;if(p.data&&typeof p.data==="object")return Array.isArray(p.data)?(p.data[0]||{}):p.data;return p;}
+function findTextsByPattern(source,pattern){const matches=[];const visit=(v,p)=>{if(v===undefined||v===null)return;if(typeof v==="string"||typeof v==="number"||typeof v==="boolean"){const t=nt(v),l=p?`${p}:${t}`:t;if(pattern.test(l))matches.push(l);return;}if(Array.isArray(v)){v.forEach((x,i)=>visit(x,`${p}[${i}]`));return;}if(typeof v==="object"){Object.entries(v).forEach(([k,x])=>visit(x,p?`${p}.${k}`:k));}};visit(source,"");return matches;}
 
-function cleanupFundSearchGlobals() { try{delete window.r}catch(e){window.r=undefined} }
-function loadEastmoneyFundSearchRows() {
-  if(fundSearchRows)return Promise.resolve(fundSearchRows);
-  return new Promise((resolve,reject)=>{
-    cleanupFundSearchGlobals(); const s=document.createElement("script");
-    s.src=`https://fund.eastmoney.com/js/fundcode_search.js?v=${Date.now()}`; s.async=true;
-    s.onload=()=>{
-      const table=Array.isArray(window.r)?window.r:Object.values(window).find(v=>Array.isArray(v)&&Array.isArray(v[0])&&/^\d{6}$/.test(String(v[0][0])));
-      const rows=Array.isArray(table)?table.map(r=>({code:normalizeText(r[0]),pinyin:normalizeText(r[1]),name:normalizeText(r[2]),type:normalizeText(r[3])})):[];
-      cleanupFundSearchGlobals(); s.remove(); fundSearchRows=rows; resolve(rows);
-    };
-    s.onerror=()=>{cleanupFundSearchGlobals();s.remove();reject(new Error("Failed to load fund search rows"));};
-    document.head.appendChild(s);
-  });
-}
+async function fetchTencentData(symbols){const res=await fetch(`https://qt.gtimg.cn/q=${symbols.join(",")}`),text=await res.text(),data={};text.split(";").forEach(l=>{const m=l.match(/v_(.+)="(.+)"/);if(!m)return;const[,sym,content]=m,f=content.split("~");data[sym]={price:parseFloat(f[3]),day:parseFloat(f[32]),premium:parseFloat(f[77]),nav:parseFloat(f[78]),iopv:parseFloat(f[85])};});return data;}
 
-function matchesShareClass(name, shareClass) {
-  if(!shareClass)return true; if(hasDisallowedShareClass(name))return false;
-  if(shareClass==="A"&&!/C(?:类|人民币)?$|C类|C人民币/.test(name))return true;
-  const p=new RegExp(`${shareClass}\\s*(?:类|人民币|\\(人民币\\)|（人民币）)?$`,"i");
-  return p.test(name)||name.includes(`${shareClass}类`)||name.includes(`${shareClass}人民币`);
-}
+function cleanupEastmoneyGlobals(){["Data_netWorthTrend","Data_ACWorthTrend","Data_grandTotal","Data_rateInSimilarType","Data_rateInSimilarPersent","syl_1n","syl_6y","syl_3y","syl_1y","stockCodes","zqCodes","Data_fluctuationScale","Data_holderStructure","Data_assetAllocation","Data_performanceEvaluation","fS_name","fS_code","fund_sourceRate","fund_Rate","fund_minsg","fund_minsgall","fund_dtRate","ishb","weekSort","monthSort","yearSort","hj_jzrq","hj_jzzzl","Data_currentFundManager","Data_changeNetWorthTrend","Data_buySedemption","Data_CWYJ"].forEach(k=>{try{delete window[k]}catch(e){window[k]=undefined}});}
+function loadEastmoneyFundScript(fundCode){const run=()=>loadEastmoneyFundScriptDirect(fundCode),next=eastmoneyScriptQueue.then(run,run);eastmoneyScriptQueue=next.catch(()=>{});return next;}
+function loadEastmoneyFundScriptDirect(fundCode){return new Promise((resolve,reject)=>{cleanupEastmoneyGlobals();const s=document.createElement("script");s.src=`https://fund.eastmoney.com/pingzhongdata/${fundCode}.js?v=${Date.now()}`;s.async=true;s.onload=()=>{const trend=Array.isArray(window.Data_netWorthTrend)?[...window.Data_netWorthTrend]:undefined;const purchase={name:nt(window.fS_name),code:nt(window.fS_code),minPurchase:nt(window.fund_minsg),dailyLimit:nt(window.fund_minsgall),sourceRate:nt(window.fund_sourceRate),rate:nt(window.fund_Rate),buySedemption:window.Data_buySedemption};cleanupEastmoneyGlobals();s.remove();resolve({trend,purchase});};s.onerror=()=>{cleanupEastmoneyGlobals();s.remove();reject(new Error("failed"));};document.head.appendChild(s);});}
+async function fetchLatestFundNav(fundCode){const{trend}=await loadEastmoneyFundScript(fundCode);if(!Array.isArray(trend)||!trend.length)return;const latest=trend[trend.length-1],nav=parseFloat(latest?.y),ts=Number(latest?.x);if(!Number.isFinite(nav)||nav<=0)return;return{nav,navDate:Number.isFinite(ts)?new Date(ts):undefined};}
 
-function hasDisallowedShareClass(name) { return /美元|现汇|现钞|美汇|美钞/.test(name); }
-function isAllowedOtcFundName(name) { if(hasDisallowedShareClass(name))return false; if(/场内|交易型开放式|ETF基金$|ETF$/.test(name))return false; if(/ETF|LOF/.test(name)&&!/联接|连接|QDII-LOF|LOF\)|LOF）/.test(name))return false; return true; }
+async function fetchEastmoneyMobileQuota(fundCode){const params=new URLSearchParams({FCODE:fundCode,deviceid:"qdii-web",plat:"Iphone",product:"EFund",Version:"6.8.8",appType:"ttjj",_:String(Date.now())});const[dr,br]=await Promise.allSettled([fetchJson(`https://fundmobapi.eastmoney.com/FundMNewApi/FundMNDetailInformation?${params}`),fetchJson(`https://fundmobapi.eastmoney.com/FundMNewApi/FundMNBasicInformation?${params}`)]);const dd=dr.status==="fulfilled"?unwrapEastmoneyData(dr.value):{},bd=br.status==="fulfilled"?unwrapEastmoneyData(br.value):{};const hft=extractHoldingFeeText(dd,""),name=pickFirstText(bd,["SHORTNAME","FundName","FNAME","NAME"])||pickFirstText(dd,["SHORTNAME","FundName","FNAME","NAME"]),code=pickFirstText(bd,["FCODE","FundCode","CODE"])||pickFirstText(dd,["FCODE","FundCode","CODE"]);const st=pickFirstText(bd,["SGZT","SGZTNAME","SGZTMS","SGSTATUS","PURCHASESTATUS","BUYSTATUS","BUY_STATUS","申购状态"]);const dlt=pickFirstText(bd,["MAXSG","MAXSGALL","DTMAXSG","DRSGED","SGSX","SGED","LIMITBUY","BUYUPPER","PURCHASELIMIT","PURCHASE_LIMIT","日申购上限","单日申购上限","单日限额","购买上限"])||extractLimitText("",collectPlainTexts(bd).join(" / "));const dlv=parseAmt(dlt),cs=st?cleanStatus(st):"",status=cs||(dlt?"限购":""),badge=getQuotaBadge(status||"可申购",dlt);return{name,fundCode:code,status:status||"可申购",statusRaw:st||"",dailyLimitText:dlt,dailyLimitValue:dlv,holdingFeeText:hft||"--",badgeClass:badge.className,badgeLabel:badge.label,source:"东方财富"};}
+async function fetchEastmoneyHoldingFee(fundCode){const params=new URLSearchParams({FCODE:fundCode,deviceid:"qdii-web",plat:"Iphone",product:"EFund",Version:"6.8.8",appType:"ttjj",_:String(Date.now())});const data=unwrapEastmoneyData(await fetchJson(`https://fundmobapi.eastmoney.com/FundMNewApi/FundMNDetailInformation?${params}`));return extractHoldingFeeText(data,"");}
+function extractBuyStatus(purchase){const raw=purchase?.buySedemption,values=collectPlainTexts(raw).map(t=>t.replace(/\[object Object\]/g,"").trim()).filter(Boolean),st=values.find(t=>/(暂停申购|开放申购|限制大额申购|暂停大额申购|限大额申购|可申购|不可申购|申购关闭|申购开放)/.test(t));return{status:st?cleanStatus(st):"未知",raw:values.join(" / ")};}
+function extractLimitText(pt,rt){const p=nt(pt);if(p&&!/^\[object Object\]$/.test(p))return p;const r=nt(rt),patterns=[/(?:限大额|限制大额|大额申购|大额限购)[^0-9一二三四五六七八九十百千万亿]*?([0-9,.]+(?:\.\d+)?\s*(?:亿[元]?|万[元]?|[元]))/,/(?:单日|每日|日累计|累计|限额|上限|额度|购买上限)[^0-9一二三四五六七八九十百千万亿]*([0-9,.]+(?:\.\d+)?\s*(?:亿元|万元|元|亿|万)?)/,/([0-9,.]+(?:\.\d+)?\s*(?:亿元|万元|元|亿|万))[^/，。；;]*(?:单日|每日|日累计|累计|限额|上限|额度|购买上限)/];for(const ptn of patterns){const m=r.match(ptn);if(m)return m[1].replace(/\s+/g,"");}return"";}
+function getQuotaBadge(status,lt){const t=`${status} ${lt}`;if(/暂停|不可|关闭/.test(t))return{className:"badge-warn",label:"暂停"};if(/限|限制|暂停大额/.test(t))return{className:"badge-warn",label:"限购"};if(/开放|申购|可买|买入/.test(t))return{className:"badge-down",label:"可申购"};return{className:"badge-dim",label:"未知"};}
+function buildQuotaFromDetail(item,detailData){const{purchase}=detailData,sm=extractBuyStatus(purchase),dfl=purchase?.dailyLimit&&parseAmt(purchase.dailyLimit)?purchase.dailyLimit:"",dlt=extractLimitText(purchase?.dailyLimit,sm.raw)||dfl,mp=nt(purchase?.minPurchase),dlv=parseAmt(dlt),is=sm.status!=="未知"||!mp?sm.status:"可申购",badge=getQuotaBadge(is,dlt);return{name:purchase?.name||item.name,fundCode:purchase?.code||item.fundCode,status:is,statusRaw:sm.raw,dailyLimitText:dlt,dailyLimitValue:dlv,holdingFeeText:getHoldingFeeText(item,"--"),badgeClass:badge.className,badgeLabel:badge.label,source:"东方财富详情页"};}
+function applyQuotaOverride(item,quota){const o=quotaOverrides[item.fundCode||quota?.fundCode];if(!o)return quota;const ha=typeof quota?.dailyLimitValue==="number"&&!Number.isNaN(quota.dailyLimitValue),dlt=ha?quota?.dailyLimitText:(quota?.dailyLimitText||o.dailyLimitText||(o.status&&/限/.test(o.status)?o.status:"")||""),status=ha&&quota?.status&&quota.status!=="未知"?quota.status:o.status,badge=getQuotaBadge(status,dlt);return{...(quota||{}),name:quota?.name||item.name,fundCode:quota?.fundCode||item.fundCode,status,dailyLimitText:dlt,dailyLimitValue:quota?.dailyLimitValue||parseAmt(dlt),badgeClass:badge.className,badgeLabel:badge.label,source:quota?.source?`${quota.source} / 交易状态兜底`:"交易状态兜底"};}
+async function fetchOtcQuota(item){let quota;try{quota=await fetchEastmoneyMobileQuota(item.fundCode);}catch(e){}if(!quota){try{quota=buildQuotaFromDetail(item,await loadEastmoneyFundScript(item.fundCode));}catch(e){}}quota=applyQuotaOverride(item,quota);return{...item,name:quota.name||item.name,fundCode:quota.fundCode||item.fundCode,status:quota.status,statusRaw:quota.statusRaw,dailyLimitText:quota.dailyLimitText,dailyLimitValue:quota.dailyLimitValue,badgeClass:quota.badgeClass,badgeLabel:quota.badgeLabel,source:quota.source,holdingFeeText:getHoldingFeeText({...item,fundCode:quota.fundCode||item.fundCode},quota.holdingFeeText),updatedAt:new Date()};}
+function getFamilyKey(item){const base=nfn(item.name).replace(/(?:[ACEI])(?:类|人民币|\(人民币\)|（人民币）)?$/g,"").replace(/(联接|连接)$/g,"").trim(),sc=item.shareClass||inferShareClass(item.name||""),lg=(sc==="A"||sc==="C")?"AC":(sc||"AC");return`${item.indexType}:${base}:${lg}`;}
+function isUsableQuotaCache(rows){return Array.isArray(rows)&&rows.length>0&&rows.some(i=>i.badgeLabel!=="失败")&&rows.every(i=>"holdingFeeText"in i);}
+async function fetchOtcQuotaData(forceRefresh=false){if(!forceRefresh&&isUsableQuotaCache(quotaCache)&&Date.now()-quotaCacheAt<AUTO_REFRESH_MS)return quotaCache;const resolvedList=await resolveOtcQdiiList(),families=new Map();for(const item of resolvedList){const k=getFamilyKey(item);if(!families.has(k))families.set(k,[]);families.get(k).push(item);}const loadFamily=async([,members])=>{const rep=members.find(m=>m.fundCode)||members[0];if(!rep.fundCode)return members.map(i=>({...i,fundCode:i.fundCode||"--",status:"未匹配代码",dailyLimitText:"",holdingFeeText:getHoldingFeeText(i,"--"),badgeClass:"badge-dim",badgeLabel:"未匹配",source:"未匹配基金代码",updatedAt:new Date()}));let quota;try{quota=await fetchOtcQuota(rep);}catch(e){return members.map(i=>({...i,fundCode:i.fundCode||"--",status:"查询失败",dailyLimitText:"",holdingFeeText:getHoldingFeeText(i,"--"),badgeClass:"badge-warn",badgeLabel:"失败",source:"查询失败",updatedAt:new Date()}));}return members.map(i=>({...i,fundCode:i.fundCode||quota.fundCode,name:i.name,status:quota.status,dailyLimitText:quota.dailyLimitText,dailyLimitValue:quota.dailyLimitValue,badgeClass:quota.badgeClass,badgeLabel:quota.badgeLabel,source:quota.source,holdingFeeText:getHoldingFeeText(i,i.fundCode===quota.fundCode?quota.holdingFeeText:holdingFeeOverrides[i.fundCode]?"--":quota.holdingFeeText),updatedAt:new Date()}));};const fr=await runWithConcurrency([...families],6,loadFamily),rows=fr.flat().filter(i=>i.badgeLabel!=="未匹配"&&isAllowedOtcFundName(i.name||""));quotaCache=rows;quotaCacheAt=Date.now();return quotaCache;}
+async function runWithConcurrency(items,limit,worker){const r=[];let c=0;const runners=Array.from({length:Math.min(limit,items.length)},async()=>{while(c<items.length){const i=c;c+=1;r[i]=await worker(items[i]);}});await Promise.all(runners);return r;}
 
-function inferIndexTypeFromFundName(name) { const n=normalizeFundName(name); if(n.includes("纳斯达克100"))return"nasdaq"; if(n.includes("标普500"))return"sp500"; return""; }
-function inferShareClassFromFundName(name) { if(/D(?:类|人民币)?$|D类|D人民币/.test(name))return"D"; if(/H(?:类|人民币)?$|H类|H人民币/.test(name))return"H"; if(/Y(?:类|人民币)?$|Y类|Y人民币/.test(name))return"Y"; if(/B(?:类|人民币)?$|B类|B人民币/.test(name))return"B"; if(/I(?:类|人民币)?$|I类|I人民币|I\(人民币\)|I（人民币）/.test(name))return"I"; if(/E(?:类|人民币)?$|E类|E人民币|E\(人民币\)|E（人民币）/.test(name))return"E"; if(/C(?:类|人民币)?$|C类|C人民币/.test(name))return"C"; if(/A(?:类|人民币)?$|A类|A人民币/.test(name))return"A"; return"A"; }
+function getPremiumMeta(premium){if(typeof premium!=="number"||Number.isNaN(premium))return{premiumClass:"badge-dim",premiumLabel:"未知"};if(premium<0)return{premiumClass:"badge-down",premiumLabel:"折价"};if(premium<1.5)return{premiumClass:"badge-dim",premiumLabel:"正常"};if(premium<3.0)return{premiumClass:"badge-warn",premiumLabel:"中溢价"};return{premiumClass:"badge-up",premiumLabel:"高溢价"};}
+function updateStatus(text,state){const s=document.getElementById("fetchStatus");s.textContent=text;s.className=`live-dot ${state||""}`.trim();}
+function updateQuotaStatus(text,state){const s=document.getElementById("quotaStatus");s.textContent=text;s.className=`live-dot ${state||""}`.trim();}
+function setRefreshState(v){isRefreshing=v;const b=document.getElementById("refreshButton");b.disabled=v;b.textContent=v?"刷新中…":"刷新";}
+function setQuotaRefreshState(v){isQuotaRefreshing=v;const b=document.getElementById("quotaRefreshButton");b.disabled=v;b.textContent=v?"刷新中…":"刷新";}
+function runManualRefresh(key,cb){const n=Date.now();if(n-(manualRefreshTimes[key]||0)<500)return;manualRefreshTimes[key]=n;cb();}
 
-function isBroadPassiveOtcQdiiName(name) {
-  const it=inferIndexTypeFromFundName(name); if(!it||!isAllowedOtcFundName(name))return false;
-  if(!/[ABCDEHIY](?:类|人民币)?$|[ABCDEHIY]类|[ABCDEHIY]人民币|[EI]\(人民币\)|[EI]（人民币）/.test(name))return false;
-  if(!matchesShareClass(name,inferShareClassFromFundName(name)))return false;
-  if(/生物科技|医疗|医药|消费|信息科技|科技|半导体|互联网|1000|中国|港股|越南|印度|德国|法国|日本|农业|油气|黄金|资源|地产/.test(name))return false;
-  return /QDII|FOF|联接|连接|LOF|人民币|指数|发起/.test(name);
-}
-
-function discoverOtcQdiiFromRows(rows) { return rows.filter(r=>isBroadPassiveOtcQdiiName(r.name)).map(r=>({fundCode:r.code,name:r.name,indexType:inferIndexTypeFromFundName(r.name),shareClass:inferShareClassFromFundName(r.name),discovered:true})); }
-
-function resolveFundFromRows(item, rows) {
-  if(item.fundCode)return item;
-  const keywords=item.keywords||[], kgs=[keywords,...(item.aliases||[])];
-  const matchKG=(n,g,l)=>{const ak=l?g.filter(k=>k!=="联接"):g; return ak.every(k=>n.includes(normalizeFundName(k)));};
-  const score=r=>{const rn=r.name,nn=normalizeFundName(rn); let s=0; if(nn.includes("联接"))s+=8; if(/QDII|人民币/.test(rn))s+=4; if(rn.includes(item.shareClass))s+=3; if(/交易型开放式|ETF基金$|ETF$/.test(rn))s-=8; s-=Math.max(0,nn.length-normalizeFundName(item.name).length)*0.05; return s;};
-  const cand=rows.filter(r=>{const n=normalizeFundName(r.name); return kgs.some(g=>matchKG(n,g,false))&&matchesShareClass(r.name,item.shareClass)&&isAllowedOtcFundName(r.name);}).sort((a,b)=>score(b)-score(a));
-  if(!cand.length){const lc=rows.filter(r=>{const n=normalizeFundName(r.name); return kgs.some(g=>matchKG(n,g,true))&&matchesShareClass(r.name,item.shareClass)&&isAllowedOtcFundName(r.name);}).sort((a,b)=>score(b)-score(a)); if(!lc.length)return item; return{...item,fundCode:lc[0].code,name:lc[0].name||item.name};}
-  return{...item,fundCode:cand[0].code,name:cand[0].name||item.name};
-}
-
-async function resolveOtcQdiiList() {
-  if(resolvedOtcQdiiList)return resolvedOtcQdiiList;
-  try{
-    const rows=await loadEastmoneyFundSearchRows(), resolved=otcQdiiList.map(i=>resolveFundFromRows(i,rows)), discovered=discoverOtcQdiiFromRows(rows), seen=new Set();
-    resolvedOtcQdiiList=[...resolved,...discovered].filter(i=>{const k=i.fundCode||`${i.indexType}-${i.name}`; if(seen.has(k))return false; seen.add(k); return true;});
-    return resolvedOtcQdiiList;
-  }catch(e){console.error(e);resolvedOtcQdiiList=otcQdiiList;return otcQdiiList;}
-}
-
-function pickFirstText(source, keys) {
-  if(!source||typeof source!=="object")return"";
-  for(const k of keys){const d=normalizeText(source[k]); if(d)return d; const lk=Object.keys(source).find(x=>x.toLowerCase()===k.toLowerCase()); if(lk){const v=normalizeText(source[lk]); if(v)return v;}} return"";
-}
-
-function unwrapEastmoneyData(p) { if(!p||typeof p!=="object")return{}; if(p.Datas&&typeof p.Datas==="object")return Array.isArray(p.Datas)?(p.Datas[0]||{}):p.Datas; if(p.data&&typeof p.data==="object")return Array.isArray(p.data)?(p.data[0]||{}):p.data; return p; }
-
-function findTextsByPattern(source, pattern) {
-  const matches=[];
-  const visit=(v,p)=>{
-    if(v===undefined||v===null)return; if(typeof v==="string"||typeof v==="number"||typeof v==="boolean"){const t=normalizeText(v),l=p?`${p}:${t}`:t; if(pattern.test(l))matches.push(l); return;}
-    if(Array.isArray(v)){v.forEach((x,i)=>visit(x,`${p}[${i}]`));return;} if(typeof v==="object"){Object.entries(v).forEach(([k,x])=>visit(x,p?`${p}.${k}`:k));}
-  }; visit(source,""); return matches;
-}
-
-async function fetchTencentData(symbols) {
-  const res=await fetch(`https://qt.gtimg.cn/q=${symbols.join(",")}`), text=await res.text(), data={};
-  text.split(";").forEach(l=>{const m=l.match(/v_(.+)="(.+)"/); if(!m)return; const[,sym,content]=m,f=content.split("~"); data[sym]={price:parseFloat(f[3]),day:parseFloat(f[32]),premium:parseFloat(f[77]),nav:parseFloat(f[78]),iopv:parseFloat(f[85])};});
-  return data;
-}
-
-function cleanupEastmoneyGlobals() {
-  ["Data_netWorthTrend","Data_ACWorthTrend","Data_grandTotal","Data_rateInSimilarType","Data_rateInSimilarPersent","syl_1n","syl_6y","syl_3y","syl_1y","stockCodes","zqCodes","Data_fluctuationScale","Data_holderStructure","Data_assetAllocation","Data_performanceEvaluation","fS_name","fS_code","fund_sourceRate","fund_Rate","fund_minsg","fund_minsgall","fund_dtRate","ishb","weekSort","monthSort","yearSort","hj_jzrq","hj_jzzzl","Data_currentFundManager","Data_changeNetWorthTrend","Data_buySedemption","Data_CWYJ"].forEach(k=>{try{delete window[k]}catch(e){window[k]=undefined}});
-}
-
-function loadEastmoneyFundScript(fundCode) {
-  const run=()=>loadEastmoneyFundScriptDirect(fundCode), next=eastmoneyScriptQueue.then(run,run);
-  eastmoneyScriptQueue=next.catch(()=>{}); return next;
-}
-
-function loadEastmoneyFundScriptDirect(fundCode) {
-  return new Promise((resolve,reject)=>{
-    cleanupEastmoneyGlobals(); const s=document.createElement("script");
-    s.src=`https://fund.eastmoney.com/pingzhongdata/${fundCode}.js?v=${Date.now()}`; s.async=true;
-    s.onload=()=>{
-      const trend=Array.isArray(window.Data_netWorthTrend)?[...window.Data_netWorthTrend]:undefined;
-      const purchase={name:normalizeText(window.fS_name),code:normalizeText(window.fS_code),minPurchase:normalizeText(window.fund_minsg),dailyLimit:normalizeText(window.fund_minsgall),sourceRate:normalizeText(window.fund_sourceRate),rate:normalizeText(window.fund_Rate),buySedemption:window.Data_buySedemption};
-      cleanupEastmoneyGlobals(); s.remove(); resolve({trend,purchase});
-    };
-    s.onerror=()=>{cleanupEastmoneyGlobals();s.remove();reject(new Error(`Failed to load fund data for ${fundCode}`));};
-    document.head.appendChild(s);
-  });
-}
-
-async function fetchLatestFundNav(fundCode) {
-  const{trend}=await loadEastmoneyFundScript(fundCode); if(!Array.isArray(trend)||!trend.length)return undefined;
-  const latest=trend[trend.length-1], nav=parseFloat(latest?.y), ts=Number(latest?.x);
-  if(!Number.isFinite(nav)||nav<=0)return undefined; return{nav,navDate:Number.isFinite(ts)?new Date(ts):undefined};
-}
-
-async function fetchEastmoneyMobileQuota(fundCode) {
-  const params=new URLSearchParams({FCODE:fundCode,deviceid:"qdii-web",plat:"Iphone",product:"EFund",Version:"6.8.8",appType:"ttjj",_:String(Date.now())});
-  const[dr,br]=await Promise.allSettled([fetchJson(`https://fundmobapi.eastmoney.com/FundMNewApi/FundMNDetailInformation?${params}`),fetchJson(`https://fundmobapi.eastmoney.com/FundMNewApi/FundMNBasicInformation?${params}`)]);
-  const dd=dr.status==="fulfilled"?unwrapEastmoneyData(dr.value):{}, bd=br.status==="fulfilled"?unwrapEastmoneyData(br.value):{};
-  const hft=extractHoldingFeeText(dd,""), name=pickFirstText(bd,["SHORTNAME","FundName","FNAME","NAME"])||pickFirstText(dd,["SHORTNAME","FundName","FNAME","NAME"]), code=pickFirstText(bd,["FCODE","FundCode","CODE"])||pickFirstText(dd,["FCODE","FundCode","CODE"]);
-  const st=pickFirstText(bd,["SGZT","SGZTNAME","SGZTMS","SGSTATUS","PURCHASESTATUS","BUYSTATUS","BUY_STATUS","申购状态"]);
-  const dlt=pickFirstText(bd,["MAXSG","MAXSGALL","DTMAXSG","DRSGED","SGSX","SGED","LIMITBUY","BUYUPPER","PURCHASELIMIT","PURCHASE_LIMIT","日申购上限","单日申购上限","单日限额","购买上限"])||extractLimitText("",collectPlainTexts(bd).join(" / "));
-  const dlv=parseAmountValue(dlt), cs=st?cleanStatusText(st):"", status=cs||(dlt?"限购":""), badge=getQuotaBadge(status||"可申购",dlt);
-  return{name,fundCode:code,status:status||"可申购",statusRaw:st||"",dailyLimitText:dlt,dailyLimitValue:dlv,holdingFeeText:hft||"--",badgeClass:badge.className,badgeLabel:badge.label,source:"东方财富"};
-}
-
-function extractBuyStatus(purchase) { const raw=purchase?.buySedemption; const values=collectPlainTexts(raw).map(t=>t.replace(/\[object Object\]/g,"").trim()).filter(Boolean); const st=values.find(t=>/(暂停申购|开放申购|限制大额申购|暂停大额申购|限大额申购|可申购|不可申购|申购关闭|申购开放)/.test(t)); return{status:st?cleanStatusText(st):"未知",raw:values.join(" / ")}; }
-
-function extractLimitText(primaryText, rawText) {
-  const p=normalizeText(primaryText); if(p&&!/^\[object Object\]$/.test(p))return p;
-  const r=normalizeText(rawText); const patterns=[/(?:限大额|限制大额|大额申购|大额限购)[^0-9一二三四五六七八九十百千万亿]*?([0-9,.]+(?:\.\d+)?\s*(?:亿[元]?|万[元]?|[元]))/,/(?:单日|每日|日累计|累计|限额|上限|额度|购买上限)[^0-9一二三四五六七八九十百千万亿]*([0-9,.]+(?:\.\d+)?\s*(?:亿元|万元|元|亿|万)?)/,/([0-9,.]+(?:\.\d+)?\s*(?:亿元|万元|元|亿|万))[^/，。；;]*(?:单日|每日|日累计|累计|限额|上限|额度|购买上限)/];
-  for(const ptn of patterns){const m=r.match(ptn); if(m)return m[1].replace(/\s+/g,"");} return"";
-}
-
-function getQuotaBadge(status, limitText) {
-  const t=`${status} ${limitText}`;
-  if(/暂停|不可|关闭/.test(t))return{className:"badge-red",label:"暂停"};
-  if(/限|限制|暂停大额/.test(t))return{className:"badge-amber",label:"限购"};
-  if(/开放|申购|可买|买入/.test(t))return{className:"badge-green",label:"可申购"};
-  return{className:"badge-blue",label:"未知"};
-}
-
-function buildQuotaFromDetail(item, detailData) {
-  const{purchase}=detailData, sm=extractBuyStatus(purchase), dfl=purchase?.dailyLimit&&parseAmountValue(purchase.dailyLimit)?purchase.dailyLimit:"", dlt=extractLimitText(purchase?.dailyLimit,sm.raw)||dfl, mp=normalizeText(purchase?.minPurchase), dlv=parseAmountValue(dlt), is=sm.status!=="未知"||!mp?sm.status:"可申购", badge=getQuotaBadge(is,dlt);
-  return{name:purchase?.name||item.name,fundCode:purchase?.code||item.fundCode,status:is,statusRaw:sm.raw,dailyLimitText:dlt,dailyLimitValue:dlv,holdingFeeText:getHoldingFeeText(item,"--"),badgeClass:badge.className,badgeLabel:badge.label,source:"东方财富详情页"};
-}
-
-function applyQuotaOverride(item, quota) {
-  const o=quotaOverrides[item.fundCode||quota?.fundCode]; if(!o)return quota;
-  const ha=typeof quota?.dailyLimitValue==="number"&&!Number.isNaN(quota.dailyLimitValue), dlt=ha?quota?.dailyLimitText:(quota?.dailyLimitText||o.dailyLimitText||(o.status&&/限/.test(o.status)?o.status:"")||""), status=ha&&quota?.status&&quota.status!=="未知"?quota.status:o.status, badge=getQuotaBadge(status,dlt);
-  return{...(quota||{}),name:quota?.name||item.name,fundCode:quota?.fundCode||item.fundCode,status,dailyLimitText:dlt,dailyLimitValue:quota?.dailyLimitValue||parseAmountValue(dlt),badgeClass:badge.className,badgeLabel:badge.label,source:quota?.source?`${quota.source} / 交易状态兜底`:"交易状态兜底"};
-}
-
-async function fetchOtcQuota(item) {
-  let quota; try{quota=await fetchEastmoneyMobileQuota(item.fundCode);}catch(e){console.error(e);}
-  if(!quota){try{const dd=await loadEastmoneyFundScript(item.fundCode);quota=buildQuotaFromDetail(item,dd);}catch(e){console.error(e);}}
-  quota=applyQuotaOverride(item,quota);
-  return{...item,name:quota.name||item.name,fundCode:quota.fundCode||item.fundCode,status:quota.status,statusRaw:quota.statusRaw,dailyLimitText:quota.dailyLimitText,dailyLimitValue:quota.dailyLimitValue,badgeClass:quota.badgeClass,badgeLabel:quota.badgeLabel,source:quota.source,holdingFeeText:getHoldingFeeText({...item,fundCode:quota.fundCode||item.fundCode},quota.holdingFeeText),updatedAt:new Date()};
-}
-
-function getFamilyKey(item) {
-  const base=normalizeFundName(item.name).replace(/(?:[ACEI])(?:类|人民币|\(人民币\)|（人民币）)?$/g,"").replace(/(联接|连接)$/g,"").trim();
-  const sc=item.shareClass||inferShareClassFromFundName(item.name||""), lg=(sc==="A"||sc==="C")?"AC":(sc||"AC");
-  return`${item.indexType}:${base}:${lg}`;
-}
-
-async function fetchOtcQuotaData(forceRefresh=false) {
-  if(!forceRefresh&&quotaCache&&quotaCache.every(i=>"holdingFeeText"in i)&&Date.now()-quotaCacheAt<AUTO_REFRESH_MS)return quotaCache;
-  const resolvedList=await resolveOtcQdiiList(), families=new Map();
-  for(const item of resolvedList){const k=getFamilyKey(item);if(!families.has(k))families.set(k,[]);families.get(k).push(item);}
-  const loadFamily=async([,members])=>{
-    const rep=members.find(m=>m.fundCode)||members[0];
-    if(!rep.fundCode)return members.map(i=>({...i,fundCode:i.fundCode||"--",status:"未匹配代码",dailyLimitText:"",holdingFeeText:getHoldingFeeText(i,"--"),badgeClass:"badge-blue",badgeLabel:"未匹配",source:"未匹配基金代码",updatedAt:new Date()}));
-    let quota; try{quota=await fetchOtcQuota(rep);}catch(e){console.error(e);return members.map(i=>({...i,fundCode:i.fundCode||"--",status:"查询失败",dailyLimitText:"",holdingFeeText:getHoldingFeeText(i,"--"),badgeClass:"badge-red",badgeLabel:"失败",source:"查询失败",updatedAt:new Date()}));}
-    return members.map(i=>({...i,fundCode:i.fundCode||quota.fundCode,name:i.name,status:quota.status,dailyLimitText:quota.dailyLimitText,dailyLimitValue:quota.dailyLimitValue,badgeClass:quota.badgeClass,badgeLabel:quota.badgeLabel,source:quota.source,holdingFeeText:getHoldingFeeText(i,i.fundCode===quota.fundCode?quota.holdingFeeText:holdingFeeOverrides[i.fundCode]?"--":quota.holdingFeeText),updatedAt:new Date()}));
-  };
-  const fr=await runWithConcurrency([...families],6,loadFamily), rows=fr.flat().filter(i=>i.badgeLabel!=="失败"&&i.badgeLabel!=="未匹配"&&isAllowedOtcFundName(i.name||""));
-  quotaCache=rows; quotaCacheAt=Date.now(); return quotaCache;
-}
-
-async function runWithConcurrency(items, limit, worker) { const r=[]; let c=0; const runners=Array.from({length:Math.min(limit,items.length)},async()=>{while(c<items.length){const i=c;c+=1;r[i]=await worker(items[i]);}}); await Promise.all(runners); return r; }
-async function fetchQdiiNavMap() { const m={}; for(const item of qdiiList){try{m[item.symbol]=await fetchLatestFundNav(item.fundCode);}catch(e){m[item.symbol]=undefined;}} return m; }
-async function fetchFallbackNavMap(items) { const m={}; for(const item of items){try{m[item.symbol]=await fetchLatestFundNav(item.fundCode);}catch(e){m[item.symbol]=undefined;}} return m; }
-
-function getPremiumMeta(premium) {
-  if(typeof premium!=="number"||Number.isNaN(premium))return{premiumClass:"badge-blue",premiumLabel:"未知"};
-  if(premium<0)return{premiumClass:"badge-green",premiumLabel:"折价"};
-  if(premium<1.5)return{premiumClass:"badge-blue",premiumLabel:"正常"};
-  if(premium<3.0)return{premiumClass:"badge-amber",premiumLabel:"中溢价"};
-  return{premiumClass:"badge-red",premiumLabel:"高溢价"};
-}
-
-function updateStatus(text, state) { const s=document.getElementById("fetchStatus"); s.textContent=text; s.className=`status-dot ${state||""}`.trim(); }
-function updateQuotaStatus(text, state) { const s=document.getElementById("quotaStatus"); s.textContent=text; s.className=`status-dot ${state||""}`.trim(); }
-
-function setRefreshState(loading) { isRefreshing=loading; const b=document.getElementById("refreshButton"); b.disabled=loading; b.textContent=loading?"刷新中…":"刷新"; }
-function setQuotaRefreshState(loading) { isQuotaRefreshing=loading; const b=document.getElementById("quotaRefreshButton"); b.disabled=loading; b.textContent=loading?"刷新中…":"刷新"; }
-
-function runManualRefresh(key, callback) { const n=Date.now(); if(n-(manualRefreshTimes[key]||0)<500)return; manualRefreshTimes[key]=n; callback(); }
-
-function updateSummaryCards(items) {
-  const valid=items.filter(i=>typeof i.premium==="number"&&!Number.isNaN(i.premium));
-  document.getElementById("fundCount").textContent=String(items.length);
-  if(!valid.length){ document.getElementById("maxPremiumNote").textContent="等待数据"; document.getElementById("minPremiumNote").textContent="等待数据"; return; }
-  const max=valid.reduce((b,i)=>i.premium>b.premium?i:b,valid[0]), min=valid.reduce((b,i)=>i.premium<b.premium?i:b,valid[0]);
-  const maxEl=document.getElementById("maxPremium"); maxEl.textContent=formatPercent(max.premium); maxEl.className=`card-value ${getTrendClass(max.premium)}`;
-  document.getElementById("maxPremiumNote").textContent=`${max.name} · ${max.symbol.replace(/^(sh|sz)/,"").toUpperCase()}`;
-  const minEl=document.getElementById("minPremium"); minEl.textContent=formatPercent(min.premium); minEl.className=`card-value ${getTrendClass(min.premium)}`;
-  document.getElementById("minPremiumNote").textContent=`${min.name} · ${min.symbol.replace(/^(sh|sz)/,"").toUpperCase()}`;
-}
-
-function updateQdiiData(tencentData, qdiiNavMap) {
-  qdiiData=qdiiList.map(item=>{
-    const data=tencentData[item.symbol], navData=qdiiNavMap[item.symbol], price=data?.price, liveNav=typeof data?.nav==="number"&&!Number.isNaN(data.nav)&&data.nav>0?data.nav:undefined, fallbackNav=navData?.nav, nav=liveNav??fallbackNav, navDate=liveNav?undefined:navData?.navDate;
-    const livePremium=typeof data?.premium==="number"&&!Number.isNaN(data.premium)?data.premium:undefined, premium=livePremium??(typeof price==="number"&&typeof nav==="number"&&nav>0?((price-nav)/nav)*100:undefined);
-    const{premiumClass,premiumLabel}=getPremiumMeta(premium);
-    return{...item,price,nav,navDate,premium,premiumClass,premiumLabel};
-  });
-}
-
-function getFilteredItems() {
-  return qdiiData.filter(item=>{
-    if(currentQdiiFilter!=="all"&&item.indexType!==currentQdiiFilter)return false;
-    if(currentQdiiSearch){const q=currentQdiiSearch.toLowerCase(); if(!item.name.toLowerCase().includes(q)&&!item.symbol.replace(/^(sh|sz)/,"").includes(q))return false;}
-    return true;
-  });
-}
-
-function renderQdiiTable() {
-  const tbody=document.getElementById("qdiiTable"), items=getFilteredItems();
-  items.sort((a,b)=>{const va=a[currentQdiiSort.key],vb=b[currentQdiiSort.key]; if(va===undefined)return currentQdiiSort.desc?1:-1; if(vb===undefined)return currentQdiiSort.desc?-1:1; if(typeof va==="string")return currentQdiiSort.desc?vb.localeCompare(va):va.localeCompare(vb); return currentQdiiSort.desc?vb-va:va-vb;});
-  tbody.innerHTML="";
-  if(!items.length){tbody.innerHTML='<tr><td colspan="5" class="val-neutral">未找到匹配的基金</td></tr>';return;}
-  items.forEach(item=>{
-    const row=document.createElement("tr"), dc=item.symbol.replace(/^(sh|sz)/,"").toUpperCase(), pc=getTrendClass(item.premium);
-    row.innerHTML=`<td><div class="fund-name">${item.name}</div><div class="fund-meta">${dc} · ${item.symbol.startsWith("sh")?"上交所":"深交所"}</div></td><td class="val-neutral">${item.price?item.price.toFixed(3):"--"}</td><td class="val-neutral">${item.nav?item.nav.toFixed(3):"--"}<div class="fund-meta">${item.navDate?formatShortDate(item.navDate):"实时口径"}</div></td><td class="val-${pc}">${formatPercent(item.premium)}</td><td><span class="badge ${item.premiumClass}">${item.premiumLabel}</span></td>`;
-    tbody.appendChild(row);
-  });
-}
-
-function getFilteredQuotaItems() {
-  return quotaData.filter(item=>{if(currentQuotaFilter!=="all"&&item.indexType!==currentQuotaFilter)return false; if(!quotaOptions.showPaused&&item.badgeLabel==="暂停")return false; return true;});
-}
-
-function updateQuotaSummary(items) {
-  document.getElementById("quotaFundCount").textContent=String(items.length);
-  const openItems=items.filter(i=>i.badgeLabel==="可申购"||i.badgeLabel==="限购"), openEl=document.getElementById("quotaOpenCount");
-  openEl.textContent=String(openItems.length); openEl.className=`card-value ${openItems.length>0?"up":"neutral"}`;
-  document.getElementById("quotaOpenNote").textContent=openItems.length>0?`${openItems[0].name} 等`:"暂无可申购";
-  const quotaItems=items.filter(i=>typeof i.dailyLimitValue==="number"&&!Number.isNaN(i.dailyLimitValue)), maxEl=document.getElementById("quotaMaxAmount");
-  if(!quotaItems.length){maxEl.textContent="--";maxEl.className="card-value neutral";document.getElementById("quotaMaxNote").textContent="接口未披露额度";return;}
-  const max=quotaItems.reduce((b,i)=>i.dailyLimitValue>b.dailyLimitValue?i:b,quotaItems[0]);
-  maxEl.textContent=formatAmountLabel(max.dailyLimitValue,max.dailyLimitText); maxEl.className="card-value up";
-  document.getElementById("quotaMaxNote").textContent=`${max.name} · ${max.fundCode}`;
-}
-
-function renderQuotaTable() {
-  const tbody=document.getElementById("quotaTable"), items=getFilteredQuotaItems().sort((a,b)=>{
-    const aa=typeof a.dailyLimitValue==="number"&&!Number.isNaN(a.dailyLimitValue)?a.dailyLimitValue:-1, ab=typeof b.dailyLimitValue==="number"&&!Number.isNaN(b.dailyLimitValue)?b.dailyLimitValue:-1;
-    const ss=i=>{if(i.badgeLabel==="暂停")return 2; if(typeof i.dailyLimitValue==="number"&&!Number.isNaN(i.dailyLimitValue))return 0; return 1;};
-    const sd=ss(a)-ss(b); if(sd!==0)return sd; return ab-aa;
-  });
-  tbody.innerHTML="";
-  if(!items.length){tbody.innerHTML='<tr><td colspan="5" class="val-neutral">暂无符合筛选的额度数据</td></tr>';updateQuotaSummary(items);return;}
-  updateQuotaSummary(items);
-  items.forEach(item=>{
-    const row=document.createElement("tr"), qc=item.dailyLimitValue&&item.dailyLimitValue>=10000?"up":"neutral";
-    row.innerHTML=`<td><div class="fund-name">${item.name}</div><div class="fund-meta">${item.fundCode} · ${item.indexType==="nasdaq"?"纳斯达克":"标普500"}</div></td><td><span class="badge ${item.badgeClass}">${item.badgeLabel}</span></td><td class="val-${qc}">${formatAmountLabel(item.dailyLimitValue,item.dailyLimitText)}</td><td class="val-neutral">${calcTotalHoldingFee(item.holdingFeeText)}</td><td class="val-neutral">${formatDateTime(item.updatedAt)}</td>`;
-    tbody.appendChild(row);
-  });
-}
-
-async function renderQuotaPage(forceRefresh=false) {
-  if(isQuotaRefreshing)return;
-  setQuotaRefreshState(true); updateQuotaStatus("查询中","");
-  try{quotaData=await fetchOtcQuotaData(forceRefresh);quotaLoaded=true;renderQuotaTable();updateQuotaStatus(`已更新 ${new Date().toLocaleTimeString("zh-CN",{hour12:false,hour:"2-digit",minute:"2-digit"})}`,"ok");}
-  catch(e){console.error(e);document.getElementById("quotaTable").innerHTML='<tr><td colspan="5" class="val-down">额度加载失败</td></tr>';updateQuotaStatus("加载失败","err");}
-  finally{setQuotaRefreshState(false);}
-}
-
-async function renderPage() {
-  if(isRefreshing)return;
-  setRefreshState(true);
-  try{
-    const tencentData=await fetchTencentData(qdiiList.map(i=>i.symbol));
-    updateQdiiData(tencentData,{}); updateSummaryCards(qdiiData); renderQdiiTable();
-    updateStatus(`已更新 ${new Date().toLocaleTimeString("zh-CN",{hour12:false,hour:"2-digit",minute:"2-digit"})}`,"ok");
-    const missing=qdiiList.filter(i=>{const d=tencentData[i.symbol];return!(typeof d?.nav==="number"&&!Number.isNaN(d.nav)&&d.nav>0)||!(typeof d?.premium==="number"&&!Number.isNaN(d.premium));});
-    if(missing.length>0)fetchFallbackNavMap(missing).then(fm=>{if(!Object.keys(fm).length)return;updateQdiiData(tencentData,fm);updateSummaryCards(qdiiData);renderQdiiTable();}).catch(e=>console.error(e));
-  }catch(e){console.error(e);document.getElementById("qdiiTable").innerHTML='<tr><td colspan="5" class="val-down">数据加载失败</td></tr>';updateStatus("加载失败","err");}
-  finally{setRefreshState(false);}
-}
-
-function initEvents() {
-  document.querySelectorAll(".view-tab").forEach(btn=>{btn.addEventListener("click",()=>{document.querySelectorAll(".view-tab").forEach(n=>n.classList.remove("active"));btn.classList.add("active");activeView=btn.dataset.view;document.getElementById("premiumView").hidden=activeView!=="premium";document.getElementById("quotaView").hidden=activeView!=="quota";if(activeView==="quota"&&!quotaLoaded)requestAnimationFrame(()=>renderQuotaPage());});});
+function updateSummaryCards(items){const valid=items.filter(i=>typeof i.premium==="number"&&!Number.isNaN(i.premium));document.getElementById("fundCount").textContent=String(items.length);if(!valid.length){document.getElementById("maxPremiumNote").textContent="等待数据";document.getElementById("minPremiumNote").textContent="等待数据";return;}const max=valid.reduce((b,i)=>i.premium>b.premium?i:b,valid[0]),min=valid.reduce((b,i)=>i.premium<b.premium?i:b,valid[0]);const me=document.getElementById("maxPremium");me.textContent=fmtPct(max.premium);me.className=`card-value ${trend(max.premium)}`;document.getElementById("maxPremiumNote").textContent=`${max.name} · ${max.symbol.replace(/^(sh|sz)/,"").toUpperCase()}`;const mne=document.getElementById("minPremium");mne.textContent=fmtPct(min.premium);mne.className=`card-value ${trend(min.premium)}`;document.getElementById("minPremiumNote").textContent=`${min.name} · ${min.symbol.replace(/^(sh|sz)/,"").toUpperCase()}`;}
+function updateQdiiData(tencentData,qdiiNavMap){qdiiData=qdiiList.map(item=>{const data=tencentData[item.symbol],navData=qdiiNavMap[item.symbol],price=data?.price,liveNav=typeof data?.nav==="number"&&!Number.isNaN(data.nav)&&data.nav>0?data.nav:undefined,fallbackNav=navData?.nav,nav=liveNav??fallbackNav,navDate=liveNav?undefined:navData?.navDate,livePremium=typeof data?.premium==="number"&&!Number.isNaN(data.premium)?data.premium:undefined,premium=livePremium??(typeof price==="number"&&typeof nav==="number"&&nav>0?((price-nav)/nav)*100:undefined),{premiumClass,premiumLabel}=getPremiumMeta(premium),holdingFeeText=qdiiFeeCache[item.fundCode]||getHoldingFeeText(item,"--");return{...item,price,nav,navDate,premium,premiumClass,premiumLabel,holdingFeeText};});}
+async function fetchQdiiFeeData(){if(isQdiiFeeRefreshing||activeView!=="premium")return false;const missing=qdiiList.filter(i=>!(i.fundCode in qdiiFeeCache));if(!missing.length)return false;isQdiiFeeRefreshing=true;let changed=false;try{for(const item of missing){if(activeView!=="premium")break;try{qdiiFeeCache[item.fundCode]=getHoldingFeeText(item,await fetchEastmoneyHoldingFee(item.fundCode));}catch(e){qdiiFeeCache[item.fundCode]=getHoldingFeeText(item,"--");}changed=true;}}finally{isQdiiFeeRefreshing=false;}return changed;}
+function applyQdiiFeeData(){qdiiData=qdiiData.map(item=>({...item,holdingFeeText:qdiiFeeCache[item.fundCode]||getHoldingFeeText(item,"--")}));}
+function getFilteredItems(){return qdiiData.filter(item=>{if(currentQdiiFilter!=="all"&&item.indexType!==currentQdiiFilter)return false;if(currentQdiiSearch){const q=currentQdiiSearch.toLowerCase();if(!item.name.toLowerCase().includes(q)&&!item.symbol.replace(/^(sh|sz)/,"").includes(q))return false;}return true;});}
+function renderQdiiTable(){const tbody=document.getElementById("qdiiTable"),items=getFilteredItems();items.sort((a,b)=>{const va=a[currentQdiiSort.key],vb=b[currentQdiiSort.key];if(va===undefined)return currentQdiiSort.desc?1:-1;if(vb===undefined)return currentQdiiSort.desc?-1:1;if(typeof va==="string")return currentQdiiSort.desc?vb.localeCompare(va):va.localeCompare(vb);return currentQdiiSort.desc?vb-va:va-vb;});tbody.innerHTML="";if(!items.length){tbody.innerHTML='<tr><td colspan="6" class="v-dim">未找到匹配的基金</td></tr>';return;}items.forEach(item=>{const dc=item.symbol.replace(/^(sh|sz)/,"").toUpperCase(),tc=trend(item.premium);tbody.innerHTML+=`<tr><td><div class="fname">${item.name}</div><div class="fmeta">${dc} · ${item.symbol.startsWith("sh")?"上交所":"深交所"}</div></td><td class="v-dim">${item.price?item.price.toFixed(3):"--"}</td><td class="v-dim">${item.nav?item.nav.toFixed(3):"--"}<div class="fmeta">${item.navDate?fmtDate(item.navDate):"实时口径"}</div></td><td class="v-${tc}">${fmtPct(item.premium)}</td><td class="v-dim">${calcFee(item.holdingFeeText)}</td><td><span class="badge ${item.premiumClass}">${item.premiumLabel}</span></td></tr>`;});}
+function getFilteredQuotaItems(){return quotaData.filter(item=>{if(currentQuotaFilter!=="all"&&item.indexType!==currentQuotaFilter)return false;if(!quotaOptions.showPaused&&item.badgeLabel==="暂停")return false;return true;});}
+function updateQuotaSummary(items){document.getElementById("quotaFundCount").textContent=String(items.length);const openItems=items.filter(i=>i.badgeLabel==="可申购"||i.badgeLabel==="限购"),oe=document.getElementById("quotaOpenCount");oe.textContent=String(openItems.length);oe.className=`card-value ${openItems.length>0?"down":"dim"}`;document.getElementById("quotaOpenNote").textContent=openItems.length>0?`${openItems[0].name} 等`:"暂无可申购";const qi=items.filter(i=>typeof i.dailyLimitValue==="number"&&!Number.isNaN(i.dailyLimitValue)),me=document.getElementById("quotaMaxAmount");if(!qi.length){me.textContent="--";me.className="card-value";document.getElementById("quotaMaxNote").textContent="接口未披露额度";return;}const max=qi.reduce((b,i)=>i.dailyLimitValue>b.dailyLimitValue?i:b,qi[0]);me.textContent=fmtAmt(max.dailyLimitValue,max.dailyLimitText);me.className="card-value down";document.getElementById("quotaMaxNote").textContent=`${max.name} · ${max.fundCode}`;}
+function renderQuotaTable(){const tbody=document.getElementById("quotaTable"),items=getFilteredQuotaItems().sort((a,b)=>{const aa=typeof a.dailyLimitValue==="number"&&!Number.isNaN(a.dailyLimitValue)?a.dailyLimitValue:-1,ab=typeof b.dailyLimitValue==="number"&&!Number.isNaN(b.dailyLimitValue)?b.dailyLimitValue:-1,ss=i=>{if(i.badgeLabel==="暂停")return 2;if(typeof i.dailyLimitValue==="number"&&!Number.isNaN(i.dailyLimitValue))return 0;return 1;},sd=ss(a)-ss(b);if(sd!==0)return sd;return ab-aa;});tbody.innerHTML="";if(!items.length){tbody.innerHTML='<tr><td colspan="5" class="v-dim">暂无数据</td></tr>';updateQuotaSummary(items);return;}updateQuotaSummary(items);items.forEach(item=>{const qc=item.dailyLimitValue&&item.dailyLimitValue>=10000?"down":"dim";tbody.innerHTML+=`<tr><td><div class="fname">${item.name}</div><div class="fmeta">${item.fundCode} · ${item.indexType==="nasdaq"?"纳斯达克":"标普500"}</div></td><td><span class="badge ${item.badgeClass}">${item.badgeLabel}</span></td><td class="v-${qc}">${fmtAmt(item.dailyLimitValue,item.dailyLimitText)}</td><td class="v-dim">${calcFee(item.holdingFeeText)}</td><td class="v-dim">${fmtDT(item.updatedAt)}</td></tr>`;});}
+async function renderQuotaPage(forceRefresh=false){if(isQuotaRefreshing)return;setQuotaRefreshState(true);updateQuotaStatus("查询中","loading");try{quotaData=await fetchOtcQuotaData(forceRefresh);quotaLoaded=true;renderQuotaTable();updateQuotaStatus(`已更新 ${new Date().toLocaleTimeString("zh-CN",{hour12:false,hour:"2-digit",minute:"2-digit"})}`,"");}catch(e){document.getElementById("quotaTable").innerHTML='<tr><td colspan="5" class="v-dim">加载失败</td></tr>';updateQuotaStatus("加载失败","err");}finally{setQuotaRefreshState(false);}}
+async function renderPage(){if(isRefreshing)return;setRefreshState(true);try{const tencentData=await fetchTencentData(qdiiList.map(i=>i.symbol));updateQdiiData(tencentData,{});updateSummaryCards(qdiiData);renderQdiiTable();updateStatus(`已更新 ${new Date().toLocaleTimeString("zh-CN",{hour12:false,hour:"2-digit",minute:"2-digit"})}`,"");const missing=qdiiList.filter(i=>{const d=tencentData[i.symbol];return!(typeof d?.nav==="number"&&!Number.isNaN(d.nav)&&d.nav>0)||!(typeof d?.premium==="number"&&!Number.isNaN(d.premium));});if(missing.length>0){const navMap={};for(const item of missing){try{navMap[item.symbol]=await fetchLatestFundNav(item.fundCode);}catch(e){}}if(Object.keys(navMap).length){updateQdiiData(tencentData,navMap);updateSummaryCards(qdiiData);renderQdiiTable();}}fetchQdiiFeeData().then(changed=>{if(changed&&activeView==="premium"){applyQdiiFeeData();renderQdiiTable();}}).catch(()=>{});}catch(e){document.getElementById("qdiiTable").innerHTML='<tr><td colspan="6" class="v-dim">加载失败</td></tr>';updateStatus("加载失败","err");}finally{setRefreshState(false);}}
+function initEvents(){
+  document.querySelectorAll(".v-tab").forEach(btn=>{btn.addEventListener("click",()=>{document.querySelectorAll(".v-tab").forEach(n=>n.classList.remove("active"));btn.classList.add("active");activeView=btn.dataset.view;document.getElementById("premiumView").hidden=activeView!=="premium";document.getElementById("quotaView").hidden=activeView!=="quota";if(activeView==="quota"){const needsRefresh=!quotaLoaded||!isUsableQuotaCache(quotaData);requestAnimationFrame(()=>renderQuotaPage(needsRefresh));}});});
   document.querySelectorAll(".index-tab").forEach(btn=>{btn.addEventListener("click",()=>{document.querySelectorAll(".index-tab").forEach(n=>n.classList.remove("active"));btn.classList.add("active");currentQdiiFilter=btn.dataset.indexType;renderQdiiTable();});});
   document.querySelectorAll(".quota-tab").forEach(btn=>{btn.addEventListener("click",()=>{document.querySelectorAll(".quota-tab").forEach(n=>n.classList.remove("active"));btn.classList.add("active");currentQuotaFilter=btn.dataset.quotaType;renderQuotaTable();});});
   document.querySelectorAll(".quota-option").forEach(btn=>{btn.addEventListener("click",()=>{const o=btn.dataset.quotaOption;quotaOptions[o]=!quotaOptions[o];btn.classList.toggle("active",quotaOptions[o]);btn.setAttribute("aria-pressed",String(quotaOptions[o]));renderQuotaTable();});});
@@ -860,11 +491,9 @@ function initEvents() {
   document.getElementById("refreshButton").addEventListener("click",()=>runManualRefresh("premium",renderPage));
   document.getElementById("quotaRefreshButton").addEventListener("click",()=>runManualRefresh("quota",()=>renderQuotaPage(true)));
 }
-
 (function init(){
-  const saved=localStorage.getItem("qdii-theme"); if(saved==="light"||saved==="dark")applyTheme(saved);
-  document.querySelectorAll("#themeToggle .theme-btn").forEach(btn => btn.addEventListener("click", () => applyTheme(btn.dataset.v)));
-  initEvents(); requestAnimationFrame(()=>renderPage());
+  document.querySelectorAll("#themeToggle .th-btn").forEach(b=>{b.addEventListener("click",()=>{document.querySelectorAll("#themeToggle .th-btn").forEach(x=>x.classList.toggle("on",x.dataset.v===b.dataset.v));});});
+  initEvents();requestAnimationFrame(()=>renderPage());
   setInterval(()=>{if(activeView==="quota")renderQuotaPage();else renderPage();},AUTO_REFRESH_MS);
 })();
 </script>
