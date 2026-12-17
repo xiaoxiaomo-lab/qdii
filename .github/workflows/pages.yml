@@ -1,0 +1,51 @@
+name: QDII Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # UTC, corresponding to 08:23 and 13:23 in China.
+    - cron: '23 0,5 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qdii-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check parsers
+        run: python3 -m unittest discover -s scripts
+      - name: Query official subscription limits
+        run: python3 scripts/limits.py
+      - name: Stage public files only
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/direct.json _site/data/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish static website
+        id: publish
+        uses: actions/deploy-pages@v4
