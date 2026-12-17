@@ -22,7 +22,7 @@
 - 无 IOPV 的纳指100、标普500基金按披露净值、指数日线、美元兑人民币日线和期货推算。指数基准为净值日，汇率基准为次日，均取不晚于基准日的最近日线。按纽约工作日常规时段判断美股是否开盘，开盘时不再叠加期货。未单独处理节假日、提前收市和基金实际仓位。参考页还有其他市场和持仓推算分支，本项目对缺少可靠输入的基金留空。
 - 参考页的直销额度是手填值，部分代销限额也有静态后备值。本项目按份额分别查询天天基金代销状态及基金公司官网上限，渠道之间不互相推断。跟踪误差按匹配日的基金收益和美元价格指数收益之差估算，含汇率影响。
 - 本项目按需加载东财基金目录匹配中文名，再用腾讯报价验证场内代码。历史溢价用腾讯日线与东财 FundMNHisNetList 按日期匹配。十年收益缺失时按 [东财单位净值历史](https://fund.eastmoney.com/pingzhongdata/513100.js)补算，分红或拆分日使用 equityReturn，受舍入影响可能与其他平台有差异。
-- PE 只读取 [纳指](https://historyofmarket.com/api/ndx/forward-pe.json)和[标普](https://historyofmarket.com/api/sp500/forward-pe.json)的 trailing 序列，按可用日期计算百分位，未拼接或外推十年 PE。来源为 [History of Market](https://historyofmarket.com/)，图表和分位在本页生成，参见[许可说明](https://historyofmarket.com/license/)。
+- 估值页的主 PE 与 Forward PE 展示取自 GitHub Pages 静态快照 `data/valuation.json`：纳指对应 [Invesco QQQ](https://www.invesco.com/us/en/financial-products/etfs/invesco-qqq-trust-series-1.html) 官方月末披露（含 TTM PE 与 Forward PE），标普500 的 TTM PE 对应 [Vanguard VOO](https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf) 官方月末披露，远期 12 个月 Forward PE（及 5 年 / 10 年均值）因先锋官网未披露而取自 [FactSet Earnings Insight](https://advantage.factset.com/earningsinsight) 每周报告。历史 PE 曲线与分位采用蛋卷基金的近 10 年指数口径（`NDX`、`SP500`），各口径分别标注且未混拼；若估值快照缺少历史序列，则回退读取 [History of Market](https://historyofmarket.com/) 的 `trailing` 序列（CC BY 4.0，参见[许可说明](https://historyofmarket.com/license/)）。指数点位日线与 VIX 收盘历史仍来自 History of Market。
 - 外部脚本在只允许脚本运行的隔离 iframe 里读取，通过 postMessage 将数据交回页面。估值 JSON 直接用 fetch。行情按北京时间工作日 09:30–11:30、13:00–15:00 约 5 秒刷新，其他时段约 60 秒。后台页面暂停。场外额度首次进入查询，点击顶部状态可重新查询。持有费率和阶段收益按自然日缓存。自选和提醒保存在浏览器本地，不跨设备同步。
 
 公开网页接口可能限流、变更或停止服务。净值日、指数日线、期货和场内报价并非同一时点。估算值仅供参考。公开部署或商业使用前请核对各数据源的授权范围。
@@ -34,5 +34,15 @@
 
 - [南方基金产品状态及限额](https://www.nffund.com/new/transaction-guide/product-status-and-limits.html)使用空参数 POST 请求 /nfwebApi/customer/subscriptionAndRedemptionStatus。只接受当日返回、份额代码与类别一致、生效日已到的明确人民币限额或暂停状态。覆盖 016452、016453、021000。
 - [广发基金个人限额](https://www.gffunds.com.cn/api/v1/funds/fund-person-limit.shtml?fundcode=021778)按代码查询，核对 CUSTTYPE 和 FUNDCODE 后读取 MAX_ALLOT_BALA。覆盖 270042、006479、021778。该字段表示个人申购上限，无法单独证明当日开放或账户余额。
-- 只发布 index.html 和 data/direct.json，脚本不写回仓库，线上数据以 [Pages 快照](https://xiaoxiaomo-lab.github.io/qdii/data/direct.json)为准。若某份额无法核实则留空，全部失败时中止部署。非北京时间当日快照不作为今日数据展示。点击页面刷新只重读最新已发布文件。
-- 本地运行 python3 scripts/limits.py 更新快照，运行 python3 -m unittest discover -s scripts 测试解析规则。在项目根目录使用 python3 -m http.server 8096 --bind 127.0.0.1 预览。直接双击 HTML 时浏览器可能禁止读取本地 JSON。
+- 只发布 index.html、`data/direct.json` 与 `data/valuation.json`，脚本不写回仓库，线上数据以 [Pages 快照](https://xiaoxiaomo-lab.github.io/qdii/data/direct.json)为准。若某份额无法核实则留空，全部失败时中止部署。非北京时间当日快照不作为今日数据展示。点击页面刷新只重读最新已发布文件。
+- 本地运行 `python3 scripts/limits.py` 与 `python3 scripts/valuation.py` 更新快照，运行 `python3 -m unittest discover -s scripts` 测试解析规则。在项目根目录使用 `python3 -m http.server 8096 --bind 127.0.0.1` 预览。直接双击 HTML 时浏览器可能禁止读取本地 JSON。
+
+## GitHub Pages 的估值快照（QQQ / VOO 与指数 PE）
+
+- `scripts/valuation.py` 在每次 [QDII Pages 工作流](https://github.com/xiaoxiaomo-lab/qdii/actions/workflows/pages.yml) 运行时采集并生成 `data/valuation.json`，由前端通过 `./data/valuation.json` 读取（绕开基金官网无 CORS 的限制）。
+- **QQQ（Invesco 官方）**：请求 `https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/46090E103?idType=cusip&productType=ETF&variationType=fundCharacteristics&expand=nav`，校验 `cusip == "46090E103"` 后读取 `priceToEarningsRatio`、`forwardPriceToEarningsRatio`、`priceToBookRatio` 与 `effectiveDate`（月末更新）。
+- **VOO（Vanguard 官方）**：优先解析 [Vanguard Advisors VOO](https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf) 页面内嵌的 `window.__PORTFOLIO_STATISTICS__` 与 `window.__FUNDAMENTALS_DATA__`（提取 `effectiveDate`、`peRatio`、`pbRatio`）；失败时回退解析 [Vanguard Investor VOO](https://investor.vanguard.com/investment-products/etfs/profile/voo) 中的 `priceEarningsRatio` 与 `priceEarningsRatioDate`（月末更新）。
+- **标普 500 Forward PE（FactSet 官方周报）**：由于 Vanguard 官网未披露 VOO Forward PE，独立抓取 [FactSet Earnings Insight](https://advantage.factset.com/earningsinsight)（重定向至最新周五 `EarningsInsight_MMDDYY.pdf`），用 Python 标准库 `zlib` 解析首页文本流，提取报告日期、S&P 500 远期 12 个月 P/E 及 5 年 / 10 年均值（每周五更新）。
+- **近 10 年指数历史 PE**：请求蛋卷基金 `pe_history/NDX?day=all` 与 `pe_history/SP500?day=all`，将毫秒时间戳按北京时间（`UTC+8`）转为 `YYYY-MM-DD`、去重并升序排列（需至少 50 条有效样本）。
+- **容错降级**：任意单个接口失败时打印 `::warning::` 并保留仓库已有 `data/valuation.json` 对应旧值，不会阻断主站与直销限额发布。
+

@@ -27,11 +27,14 @@ jobs:
         run: python3 -m unittest discover -s scripts
       - name: Query official subscription limits
         run: python3 scripts/limits.py
+      - name: Query ETF and index valuation snapshot
+        run: python3 scripts/valuation.py
       - name: Stage public files only
         run: |
           mkdir -p _site/data
           cp index.html _site/
           cp data/direct.json _site/data/
+          cp data/valuation.json _site/data/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

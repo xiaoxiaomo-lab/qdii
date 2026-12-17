@@ -98,6 +98,10 @@ input[type=checkbox]{margin:0;accent-color:var(--blue)}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .metrics span{color:var(--sub);font-size:11px}
 .metrics b{display:block;font-size:16px;line-height:1.8}
+.metrics small{display:block;font-size:10.5px;color:var(--sub);margin-top:1px}
+.val-sub{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.5}
+.metrics.val-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+@media(max-width:420px){.metrics.val-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}}
 .track{height:6px;border-radius:5px;margin:12px 0 4px;position:relative;background:linear-gradient(90deg,#a6ddc1,#f1daa0,#efada2)}
 .track i{position:absolute;width:3px;height:12px;background:var(--ink);top:-3px}
 .plot{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
@@ -237,7 +241,7 @@ dialog .tools{margin:10px 0}
   <section id="mood" class="panel" hidden>
     <div class="tabs" id="indices"><button data-index="ndx">纳指估值</button><button data-index="sp">标普500估值</button><button data-index="vix">恐慌指数</button></div>
     <div id="chart"></div>
-    <div class="note">历史数据来自 <a href="https://historyofmarket.com/" target="_blank" rel="noopener">History of Market</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。分位由本页按所选区间内的有效样本计算。点位与市盈率可能更新于不同日期。</div>
+    <div class="note">指数日线与 VIX 历史来自 <a href="https://historyofmarket.com/" target="_blank" rel="noopener">History of Market</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。QQQ 市盈率（含 Forward PE）取自 Invesco 官网；VOO 市盈率取自 Vanguard 官网，标普 500 远期 12 个月 Forward PE 取自 FactSet 每周 Earnings Insight 报告；历史 PE 曲线与分位采用蛋卷基金近 10 年指数口径。</div>
   </section>
   <section id="guide" class="panel" hidden>
     <article class="box"><h2>场内溢价怎么算？</h2>
@@ -251,7 +255,7 @@ dialog .tools{margin:10px 0}
         <li>东方财富天天基金提供场外申购状态、单日上限、净值、费率与阶段收益。场内费率为管理费和托管费之和，场外另计销售服务费。区间收益采用基金净值口径，十年数据缺失时按净值历史补算，分红或拆分日使用披露的日增长率。</li>
         <li>代销限额单位为人民币元。直销栏按份额展示南方官网的限额说明和广发官网的个人申购上限，计划每天北京时间 08:23、13:23 采集。点击基金名查看官网来源。未覆盖或数据过期时显示“—”，不代表不限购。限额不是账户剩余额度，开放状态及实际申购以销售渠道为准。</li>
         <li>跟踪误差为人民币基金与美元指数同期收益差的年化样本标准差，取最近最多 242 组，少于 200 组不展示。该估算含汇率影响，与基金合同基准可能不同。</li>
-        <li>History of Market 提供指数日线、滚动市盈率和 VIX 现货收盘历史。市盈率样本可能短于所选区间。新浪财经提供 VX 期货分时，两者价格可能不同。</li>
+        <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，各口径分别标注且未混拼。</li>
       </ul>
     </article>
     <article class="box"><h2>隐私</h2><p>监控列表和主题保存在当前浏览器。外部数据可能延迟或中断，本页仅供参考。</p></article>
@@ -609,7 +613,7 @@ async function refresh(){
   if(sessionDate!==today()){
     sessionDate=today();
     for(const group of [fees,returns])for(const code of Object.keys(group))delete group[code];
-    attempted.clear();marketData.clear();lastFacts.clear();lastVx=null;loadFacts(watch);offStamp='';
+    attempted.clear();marketData.clear();lastFacts.clear();lastVx=null;valuationPromise=null;loadFacts(watch);offStamp='';
   }
   const button=$('#refresh');
   button.disabled=true;
@@ -866,6 +870,24 @@ function series(path,key='series'){
   }
   return marketData.get(path);
 }
+let valuationPromise=null;
+function loadValuation(force=false){
+  if(force||!valuationPromise){
+    valuationPromise=fetch('./data/valuation.json',{cache:'no-store',signal:AbortSignal.timeout(9000)})
+      .then(r=>{if(!r.ok)throw Error();return r.json()})
+      .then(data=>{
+        if(!data||typeof data!=='object'||(!data.etf&&!data.history))throw Error();
+        for(const entry of Object.values(data.etf||{})){
+          if(entry&&typeof entry==='object'){
+            if(entry.url&&!/^https:\/\//.test(entry.url))entry.url='';
+            if(entry.forward&&typeof entry.forward==='object'&&entry.forward.url&&!/^https:\/\//.test(entry.forward.url))entry.forward.url='';
+          }
+        }
+        return data;
+      }).catch(()=>{valuationPromise=null;return null});
+  }
+  return valuationPromise;
+}
 let moodToken=0,vxTimer,lastVx=null,vixView=null;
 const vixZones=[
   {max:15,emoji:'😀',range:'<15',label:'平静乐观',cls:'z1'},
@@ -1059,26 +1081,52 @@ async function renderMood(){
   if(vix){await renderVix(id,host);return}
   vixView=null;
   host.innerHTML='<div class="empty">正在加载历史数据…</div>';
-  const [prices,pe]=await Promise.allSettled([series(vix?'sp500/vix':ndx?'ndx/daily':'sp500/price'),vix?[]:series((ndx?'ndx':'sp500')+'/forward-pe','trailing')]);
+  const [prices,valRes]=await Promise.allSettled([series(ndx?'ndx/daily':'sp500/price'),loadValuation()]);
   if(id!==moodToken||view!=='mood')return;
-  const trim=src=>(src.value||[]).filter(([d])=>Date.parse(d)>=Date.now()-years*365.25*days);
-  const points=trim(prices),ratios=trim(pe);
+  const allPrices=prices.value||[];
+  if(allPrices.length<2){
+    host.innerHTML='<div class="empty">未能加载历史数据。 <button class="link">重新查询</button></div>';
+    host.querySelector('button').onclick=renderMood;return;
+  }
+  const [date,last]=allPrices.at(-1),delta=change(last,allPrices.at(-2)[1]);
+  const cutoff=y=>{const d=new Date(date+'T00:00:00Z');d.setUTCFullYear(d.getUTCFullYear()-y);return d.toISOString().slice(0,10)};
+  const minDate=cutoff(years);
+  const points=allPrices.filter(([d])=>d>=minDate);
   if(points.length<2){
     host.innerHTML='<div class="empty">未能加载历史数据。 <button class="link">重新查询</button></div>';
     host.querySelector('button').onclick=renderMood;return;
   }
-  const sample=vix?points:ratios;
-  const curr=sample.at(-1)?.[1];
-  const rank=sample.length>1?sample.filter(p=>p[1]<=curr).length/sample.length*100:null;
-  const [date,last]=points.at(-1),delta=change(last,points.at(-2)[1]);
-  const px=vix?last:indices[mood]?.px||last;
-  const detail=vix?['日涨跌',pct(delta)]:['PE TTM',fixed(curr)];
-  host.innerHTML=`<div class="line"><h2>${vix?'恐慌指数':name+'估值'}</h2><small>日线 ${date}</small></div>
-    <div class="box"><div class="metrics"><div><span>${name}</span><b>${px.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${vix?'':pct(indices[mood]?.change??delta)}</div>
-      <div><span>${detail[0]}</span><b>${detail[1]}</b></div><div><span>${vix?'VIX':'PE'} 分位</span><b>${valid(rank)?fixed(rank,1)+'%':'—'}</b></div></div>
-      ${valid(rank)?`<div class="track"><i style="left:${rank}%"></i></div>`:''}</div>
-    <div class="line"><div style="color:var(--blue)">━ ${name} ${ratios.length?'<span style="color:var(--gold)">　━ PE TTM</span>':''}</div><div class="groups" style="margin:0">${[1,3,5,10].map(n=>`<button data-years="${n}" aria-pressed="${years===n}">${n}年</button>`).join('')}</div></div>
-    <div id="plot"></div><small>${sample.length?`分位样本　${sample[0][0]} 至 ${sample.at(-1)[0]} · ${sample.length} 条`:'市盈率暂不可用'}</small>`;
+  const valData=valRes.status==='fulfilled'?valRes.value:null;
+  const etf=valData?.etf?.[mood]||null;
+  const hist=valData?.history?.[mood]||null;
+  let histSource=hist?.source||'蛋卷基金';
+  let rawRatios=Array.isArray(hist?.series)?hist.series.map(p=>[p[0],number(p[1])]).filter(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&valid(v)&&v>0).sort((a,b)=>a[0].localeCompare(b[0])):[];
+  if(!rawRatios.length){
+    try{
+      rawRatios=await series((ndx?'ndx':'sp500')+'/forward-pe','trailing');
+      if(id!==moodToken||view!=='mood')return;
+      histSource='History of Market';
+    }catch{}
+  }
+  const ratios=rawRatios.filter(([d])=>d>=minDate);
+  const currIdxPe=ratios.at(-1)?.[1];
+  const rank=ratios.length>1?ratios.filter(p=>p[1]<=currIdxPe).length/ratios.length*100:null;
+  const px=indices[mood]?.px||last;
+  const etfTicker=ndx?'QQQ':'VOO';
+  const fwd=etf?.forward||(valid(etf?.forwardPe)?{value:etf.forwardPe,asOf:etf.asOf,source:etf.source,basis:etfTicker,url:etf.url}:null);
+  const fwdVal=fwd&&valid(fwd.value)?fixed(fwd.value,fwd.source==='FactSet'?1:2):'—';
+  const srcLink=(src,dt,fallback)=>src&&dt?(src.url?`<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.source)}</a>`:esc(src.source))+' '+esc(dt.slice(5)):fallback;
+  const part1=etf?[etf.asOf?`${etfTicker} 官方截至 ${etf.asOf}`:'',valid(etf.pb)?`PB ${fixed(etf.pb)}`:''].filter(Boolean).join(' · '):'';
+  const part2=(valid(fwd?.avg5y)||valid(fwd?.avg10y))?'FactSet 远期 PE '+[valid(fwd.avg5y)?'5年均值 '+fixed(fwd.avg5y,1):'',valid(fwd.avg10y)?'10年均值 '+fixed(fwd.avg10y,1):''].filter(Boolean).join(' · '):'';
+  const metaText=[part1,part2].filter(Boolean).join(' ｜ ');
+  host.innerHTML=`<div class="line"><h2>${name}估值</h2><small>日线 ${date}</small></div>
+    <div class="box"><div class="metrics val-grid"><div><span>${name}</span><b>${px.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${pct(indices[mood]?.change??delta)}</div>
+      <div><span>${etfTicker} PE</span><b>${etf&&valid(etf.pe)?fixed(etf.pe):'—'}</b><small>${srcLink(etf,etf?.asOf,'官网暂不可用')}</small></div>
+      <div><span>Forward PE</span><b>${fwdVal}</b><small>${srcLink(fwd,fwd?.asOf,'暂不可用')}</small></div>
+      <div><span>指数 PE 分位</span><b>${valid(rank)?fixed(rank,1)+'%':'—'}</b><small>${valid(currIdxPe)?'指数 PE '+fixed(currIdxPe):'历史暂缺'}</small></div></div>
+      ${valid(rank)?`<div class="track"><i style="left:${rank}%"></i></div>`:''}${metaText?`<div class="val-sub">${esc(metaText)}</div>`:''}</div>
+    <div class="line"><div style="color:var(--blue)">━ ${name} ${ratios.length?'<span style="color:var(--gold)">　━ 指数 PE (TTM)</span>':''}</div><div class="groups" style="margin:0">${[1,3,5,10].map(n=>`<button data-years="${n}" aria-pressed="${years===n}">${n}年</button>`).join('')}</div></div>
+    <div id="plot"></div><small>${ratios.length?`分位样本（指数口径 · ${esc(histSource)}）　${ratios[0][0]} 至 ${ratios.at(-1)[0]} · ${ratios.length} 条`:'历史市盈率暂不可用'}</small>`;
   plot($('#plot'),points,name,v=>fixed(v),ratios.filter(([d])=>d>=points[0][0]&&d<=date));
 }
 function theme(value){
@@ -1110,7 +1158,7 @@ $('#theme').onclick=()=>{
 $('#refresh').onclick=()=>{
   refresh();
   if(view==='quota'){lastFacts.clear();loadQuota(true)}
-  if(view==='mood'){marketData.clear();lastVx=null;renderMood()}
+  if(view==='mood'){marketData.clear();lastVx=null;valuationPromise=null;renderMood()}
   if(view==='market'){lastFacts.clear();loadFacts(watch)}
 };
 $('#search').oninput=()=>{renderTable();$('#market .sheet').scrollTo(0,0)};
