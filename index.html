@@ -1123,7 +1123,7 @@ async function renderMood(){
     <div class="box"><div class="metrics val-grid"><div><span>${name}</span><b>${px.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${pct(indices[mood]?.change??delta)}</div>
       <div><span>${etfTicker} PE</span><b>${etf&&valid(etf.pe)?fixed(etf.pe):'—'}</b><small>${srcLink(etf,etf?.asOf,'官网暂不可用')}</small></div>
       <div><span>Forward PE</span><b>${fwdVal}</b><small>${srcLink(fwd,fwd?.asOf,'暂不可用')}</small></div>
-      <div><span>指数 PE 分位</span><b>${valid(rank)?fixed(rank,1)+'%':'—'}</b><small>${valid(currIdxPe)?'指数 PE '+fixed(currIdxPe):'历史暂缺'}</small></div></div>
+      <div><span>近${years}年 PE 分位</span><b>${valid(rank)?fixed(rank,1)+'%':'—'}</b><small>${valid(currIdxPe)?'指数 PE '+fixed(currIdxPe):'历史暂缺'}</small></div></div>
       ${valid(rank)?`<div class="track"><i style="left:${rank}%"></i></div>`:''}${metaText?`<div class="val-sub">${esc(metaText)}</div>`:''}</div>
     <div class="line"><div style="color:var(--blue)">━ ${name} ${ratios.length?'<span style="color:var(--gold)">　━ 指数 PE (TTM)</span>':''}</div><div class="groups" style="margin:0">${[1,3,5,10].map(n=>`<button data-years="${n}" aria-pressed="${years===n}">${n}年</button>`).join('')}</div></div>
     <div id="plot"></div><small>${ratios.length?`分位样本（指数口径 · ${esc(histSource)}）　${ratios[0][0]} 至 ${ratios.at(-1)[0]} · ${ratios.length} 条`:'历史市盈率暂不可用'}</small>`;
