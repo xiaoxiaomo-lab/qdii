@@ -7,14 +7,18 @@ from valuation import (
     FACTSET_EARNINGS_INSIGHT,
     INVESCO_QQQ_API,
     INVESCO_QQQ_URL,
+    SSGA_DIA_URL,
     VANGUARD_VOO_ADVISORS,
     VANGUARD_VOO_INVESTOR,
+    WORLDPERATIO_DOW_URL,
     collect,
     danjuan_history,
     factset_sp500_forward_pe,
     invesco_qqq,
+    ssga_dia,
     vanguard_voo_advisors,
     vanguard_voo_investor,
+    worldperatio_dow_history,
 )
 
 
@@ -54,6 +58,32 @@ class ValuationTests(unittest.TestCase):
         '&#34;priceBookRatio&#34;:&#34;4.9x&#34;'
     )
 
+    valid_dia_html = """
+    <html><body>
+      <h1>DIA: State Street SPDR Dow Jones Industrial Average ETF Trust</h1>
+      <section data-fundComponent="true">
+        <h2 class="comp-title">Fund Characteristics <span class="date">as of Dec 15 2026</span></h2>
+        <table class="tb-keyvalue"><tbody>
+          <tr>
+            <th class="label">Price/Book Ratio <span class="info"><div class="info-data"><p>weighted harmonic avg</p></div></span></th>
+            <td class="data">4.85</td>
+          </tr>
+          <tr>
+            <th class="label">Price/Earnings Ratio FY1 <span class="info"><div class="info-data"><p>forecasted 1Y EPS</p></div></span></th>
+            <td class="data">17.31</td>
+          </tr>
+        </tbody></table>
+      </section>
+      <section data-fundComponent="true">
+        <h2 class="comp-title">Index Characteristics <span class="date">as of Dec 15 2026</span></h2>
+        <table class="tb-keyvalue"><tbody>
+          <tr><th class="label">Price/Earnings</th><td class="data">18.76</td></tr>
+          <tr><th class="label">Price/Earnings Ratio FY1</th><td class="data">17.31</td></tr>
+        </tbody></table>
+      </section>
+    </body></html>
+    """
+
     valid_factset_pdf = _make_factset_pdf(
         "December 11, 2026",
         "Valuation: The forward 12-month P/E ratio for the S&P 500 is 16.6. "
@@ -68,6 +98,26 @@ class ValuationTests(unittest.TestCase):
         points.append({"ts": 1797350400000, "pe": 24.0})
         points.append({"ts": 1797350400000, "pe": 24.2535})
         return {"result_code": 0, "data": {"index_eva_pe_growths": points}}
+
+    @staticmethod
+    def _worldperatio_dow_html(months=132, calc_text="16 December 2026"):
+        # Ending on Dec 2026 (JS month 11) so last_year - 10 = 2016 -> >= 2016-01-01 keeps 132 months when months=132+
+        pts = []
+        base_year = 2026 - (months - 1) // 12
+        start_idx = (2026 * 12 + 11) - (months - 1)
+        for i in range(months):
+            idx = start_idx + i
+            y, mo0 = divmod(idx, 12)
+            pts.append(f"[Date.UTC({y}, {mo0}, 1),{15.0 + (i % 10) * 0.5:.4f}]")
+        # Append unsorted/duplicate check point for last month
+        if months >= 2:
+            pts.append(f"[Date.UTC(2026, 11, 1),18.5893]")
+        _ = base_year
+        return (
+            "<html><body><h1>Dow Jones Index: current P/E Ratio</h1>"
+            f"<p>calculated on <strong>{calc_text}</strong>.</p>"
+            f"<script>detailPE_data = [{','.join(pts)},];</script></body></html>"
+        )
 
     def test_invesco_qqq(self):
         parsed = invesco_qqq(self.valid_qqq)
@@ -195,12 +245,61 @@ class ValuationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             danjuan_history(self._danjuan_payload(20))
 
+    def test_ssga_dia(self):
+        parsed = ssga_dia(self.valid_dia_html)
+        self.assertEqual(parsed["ticker"], "DIA")
+        self.assertEqual(parsed["source"], "State Street")
+        self.assertEqual(parsed["asOf"], "2026-12-15")
+        self.assertEqual(parsed["pe"], 18.76)
+        self.assertEqual(parsed["forwardPe"], 17.31)
+        self.assertEqual(
+            parsed["forward"],
+            {
+                "value": 17.31,
+                "asOf": "2026-12-15",
+                "source": "State Street",
+                "basis": "DIA",
+                "url": SSGA_DIA_URL,
+            },
+        )
+        self.assertEqual(parsed["pb"], 4.85)
+
+        for bad in (
+            "<html>wrong fund</html>",
+            self.valid_dia_html.replace("Price/Earnings<", "Other<"),
+            self.valid_dia_html.replace("Dec 15 2026", "BadDate"),
+            self.valid_dia_html.replace(">18.76<", ">950<"),
+        ):
+            with self.assertRaises(ValueError):
+                ssga_dia(bad)
+
+    def test_worldperatio_dow_history(self):
+        parsed = worldperatio_dow_history(self._worldperatio_dow_html(150))
+        self.assertEqual(parsed["source"], "WorldPERatio")
+        self.assertEqual(parsed["basis"], "DIA/道指口径")
+        self.assertEqual(parsed["asOf"], "2026-12-16")
+        self.assertEqual(parsed["pe"], 18.59)
+        self.assertEqual(parsed["series"][0][0], "2016-01-01")
+        self.assertEqual(parsed["series"][-1], ["2026-12-16", 18.59])
+        self.assertEqual(len(parsed["series"]), 132)
+        dates = [d for d, _ in parsed["series"]]
+        self.assertEqual(dates, sorted(set(dates)))
+
+        for bad in (
+            "<html>Dow Jones without chart</html>",
+            "<html>Other page <script>detailPE_data = [];</script></html>",
+            self._worldperatio_dow_html(40),
+        ):
+            with self.assertRaises(ValueError):
+                worldperatio_dow_history(bad)
+
     @patch("valuation.download_bytes")
     @patch("valuation.download_text")
     @patch("valuation.download_json")
     def test_collect_partial_outage_and_fallback(self, mock_json, mock_text, mock_bytes):
         ndx_hist = self._danjuan_payload(55)
         sp_hist = self._danjuan_payload(56)
+        dow_hist_html = self._worldperatio_dow_html(140)
 
         def json_side_effect(url):
             if url == INVESCO_QQQ_API:
@@ -216,6 +315,10 @@ class ValuationTests(unittest.TestCase):
                 raise OSError("Advisors 503")
             if url == VANGUARD_VOO_INVESTOR:
                 return self.valid_voo_investor_html
+            if url == SSGA_DIA_URL:
+                return self.valid_dia_html
+            if url == WORLDPERATIO_DOW_URL:
+                raise OSError("WorldPERatio timeout")
             raise AssertionError(f"Unexpected text URL: {url}")
 
         mock_json.side_effect = json_side_effect
@@ -225,6 +328,7 @@ class ValuationTests(unittest.TestCase):
             self.valid_factset_pdf,
         )
 
+        prev_dow_hist = worldperatio_dow_history(dow_hist_html)
         previous = {
             "etf": {
                 "ndx": {
@@ -234,19 +338,22 @@ class ValuationTests(unittest.TestCase):
                     "pe": 25.1,
                 }
             },
-            "history": {},
+            "history": {"dow": prev_dow_hist},
         }
 
         with patch("sys.stderr"):
             payload, fresh_count = collect(previous)
 
-        self.assertEqual(fresh_count, 4)
+        self.assertEqual(fresh_count, 5)
         self.assertEqual(payload["etf"]["ndx"], previous["etf"]["ndx"])
         self.assertEqual(payload["etf"]["sp"]["pe"], 22.5)
         self.assertEqual(payload["etf"]["sp"]["url"], VANGUARD_VOO_INVESTOR)
         self.assertEqual(payload["etf"]["sp"]["forward"]["value"], 16.6)
+        self.assertEqual(payload["etf"]["dow"]["pe"], 18.76)
+        self.assertEqual(payload["etf"]["dow"]["forward"]["value"], 17.31)
         self.assertEqual(len(payload["history"]["ndx"]["series"]), 55)
         self.assertEqual(len(payload["history"]["sp"]["series"]), 56)
+        self.assertEqual(payload["history"]["dow"], prev_dow_hist)
 
     @patch("valuation.download_bytes")
     @patch("valuation.download_text")
@@ -254,11 +361,27 @@ class ValuationTests(unittest.TestCase):
     def test_collect_independent_factset_and_vanguard_outages(self, mock_json, mock_text, mock_bytes):
         ndx_hist = self._danjuan_payload(55)
         sp_hist = self._danjuan_payload(56)
+        dow_hist_html = self._worldperatio_dow_html(140)
         mock_json.side_effect = lambda u: (
             self.valid_qqq if u == INVESCO_QQQ_API
             else ndx_hist if "NDX" in u
             else sp_hist
         )
+
+        def make_text_side_effect(voo_fail=False):
+            def _fn(url):
+                if url == VANGUARD_VOO_ADVISORS:
+                    if voo_fail:
+                        raise OSError("Vanguard offline")
+                    return self.valid_voo_advisors
+                if url == VANGUARD_VOO_INVESTOR:
+                    raise OSError("Vanguard offline")
+                if url == SSGA_DIA_URL:
+                    return self.valid_dia_html
+                if url == WORLDPERATIO_DOW_URL:
+                    return dow_hist_html
+                raise AssertionError(f"Unexpected text URL: {url}")
+            return _fn
 
         prev_fwd = {
             "value": 17.5,
@@ -282,20 +405,24 @@ class ValuationTests(unittest.TestCase):
         }
 
         # Case 1: FactSet fails while Vanguard succeeds -> keeps old forward on fresh VOO
-        mock_text.return_value = self.valid_voo_advisors
+        mock_text.side_effect = make_text_side_effect(voo_fail=False)
         mock_bytes.side_effect = OSError("FactSet 503")
         with patch("sys.stderr"):
             p1, fresh1 = collect(previous)
-        self.assertEqual(fresh1, 4)
+        self.assertEqual(fresh1, 6)
         self.assertEqual(p1["etf"]["sp"]["pe"], 22.53)
         self.assertEqual(p1["etf"]["sp"]["forward"], prev_fwd)
+        self.assertEqual(p1["etf"]["dow"]["pe"], 18.76)
+        self.assertEqual(len(p1["history"]["dow"]["series"]), 132)
 
         # Case 2: Vanguard fails while FactSet succeeds -> keeps old VOO PE, updates FactSet forward
-        mock_text.side_effect = OSError("Vanguard offline")
+        mock_text.side_effect = make_text_side_effect(voo_fail=True)
         mock_bytes.side_effect = None
         mock_bytes.return_value = ("https://advantage.factset.com/.../EarningsInsight_121126.pdf", self.valid_factset_pdf)
         with patch("sys.stderr"):
             p2, fresh2 = collect(previous)
-        self.assertEqual(fresh2, 4)
+        self.assertEqual(fresh2, 6)
         self.assertEqual(p2["etf"]["sp"]["pe"], 21.8)
         self.assertEqual(p2["etf"]["sp"]["forward"]["value"], 16.6)
+        self.assertEqual(p2["etf"]["dow"]["pe"], 18.76)
+

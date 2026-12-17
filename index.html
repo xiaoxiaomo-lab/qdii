@@ -205,7 +205,7 @@ dialog .tools{margin:10px 0}
       <div class="indices">
         <button id="ndx" class="ticker" data-index="ndx" aria-label="查看纳指100估值"></button>
         <button id="sp" class="ticker" data-index="sp" aria-label="查看标普500估值"></button>
-        <button id="dow" class="ticker" data-index="dow" aria-label="查看道琼斯指数"></button>
+        <button id="dow" class="ticker" data-index="dow" aria-label="查看道琼斯估值"></button>
       </div>
       <button class="plain" id="refresh" data-state="busy" title="点击刷新行情" aria-label="刷新行情">连接中</button>
       <button id="theme" role="switch" aria-label="深色模式" aria-checked="false" title="切换主题">
@@ -239,9 +239,9 @@ dialog .tools{margin:10px 0}
     <div class="note" id="qsummary"></div>
   </section>
   <section id="mood" class="panel" hidden>
-    <div class="tabs" id="indices"><button data-index="ndx">纳指估值</button><button data-index="sp">标普500估值</button><button data-index="vix">恐慌指数</button></div>
+    <div class="tabs" id="indices"><button data-index="ndx">纳指估值</button><button data-index="sp">标普500估值</button><button data-index="dow">道指估值</button><button data-index="vix">恐慌指数</button></div>
     <div id="chart"></div>
-    <div class="note">指数日线与 VIX 历史来自 <a href="https://historyofmarket.com/" target="_blank" rel="noopener">History of Market</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。QQQ 市盈率（含 Forward PE）取自 Invesco 官网；VOO 市盈率取自 Vanguard 官网，标普 500 远期 12 个月 Forward PE 取自 FactSet 每周 Earnings Insight 报告；历史 PE 曲线与分位采用蛋卷基金近 10 年指数口径。</div>
+    <div class="note">指数日线与 VIX 历史来自 <a href="https://historyofmarket.com/" target="_blank" rel="noopener">History of Market</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。QQQ 市盈率（含 Forward PE）取自 Invesco 官网；VOO 市盈率取自 Vanguard 官网，标普 500 远期 12 个月 Forward PE 取自 FactSet 每周 Earnings Insight 报告；DIA 市盈率与 Forward PE 取自 State Street 官网。历史 PE 曲线与分位分别采用蛋卷基金近 10 年指数口径（纳指、标普）与 WorldPERatio（DIA/道指口径）。</div>
   </section>
   <section id="guide" class="panel" hidden>
     <article class="box"><h2>场内溢价怎么算？</h2>
@@ -255,7 +255,7 @@ dialog .tools{margin:10px 0}
         <li>东方财富天天基金提供场外申购状态、单日上限、净值、费率与阶段收益。场内费率为管理费和托管费之和，场外另计销售服务费。区间收益采用基金净值口径，十年数据缺失时按净值历史补算，分红或拆分日使用披露的日增长率。</li>
         <li>代销限额单位为人民币元。直销栏按份额展示南方官网的限额说明和广发官网的个人申购上限，计划每天北京时间 08:23、13:23 采集。点击基金名查看官网来源。未覆盖或数据过期时显示“—”，不代表不限购。限额不是账户剩余额度，开放状态及实际申购以销售渠道为准。</li>
         <li>跟踪误差为人民币基金与美元指数同期收益差的年化样本标准差，取最近最多 242 组，少于 200 组不展示。该估算含汇率影响，与基金合同基准可能不同。</li>
-        <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，各口径分别标注且未混拼。</li>
+        <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；DIA 市盈率与 Forward PE 采集自 State Street 官网；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，道琼斯十年历史市盈率与分位采集自 WorldPERatio（DIA/道指口径），各口径分别标注且未混拼。</li>
       </ul>
     </article>
     <article class="box"><h2>隐私</h2><p>监控列表和主题保存在当前浏览器。外部数据可能延迟或中断，本页仅供参考。</p></article>
@@ -1090,16 +1090,22 @@ function peStats(rawRatios,minDate,years,resampleMonthly=false){
   const rank=enough?sample.filter(p=>p[1]<=curr).length/sample.length*100:null;
   return {ratios,sample,curr,rank,median,min:vals[0],max:vals.at(-1),enough};
 }
+const moodMeta={
+  ndx:{name:'纳指100',pricePath:'ndx/daily',ticker:'QQQ',homPe:'ndx/forward-pe',defaultSource:'蛋卷基金'},
+  sp:{name:'标普500',pricePath:'sp500/price',ticker:'VOO',homPe:'sp500/forward-pe',defaultSource:'蛋卷基金'},
+  dow:{name:'道琼斯',pricePath:'dow/price',ticker:'DIA',homPe:null,defaultSource:'WorldPERatio'},
+};
 async function renderMood(){
   clearTimeout(vxTimer);
-  const id=++moodToken,host=$('#chart'),vix=mood==='vix',ndx=mood==='ndx';
-  const name=vix?'恐慌指数':ndx?'纳指100':'标普500';
+  const id=++moodToken,host=$('#chart'),vix=mood==='vix';
+  const cfg=moodMeta[mood]||moodMeta.sp;
+  const name=vix?'恐慌指数':cfg.name;
   $('#stamp').textContent=`${name} · 近 ${vix?10:years} 年`;
   pressed('#indices button','index',mood);
   if(vix){await renderVix(id,host);return}
   vixView=null;
   host.innerHTML='<div class="empty">正在加载历史数据…</div>';
-  const [prices,valRes]=await Promise.allSettled([series(ndx?'ndx/daily':'sp500/price'),loadValuation()]);
+  const [prices,valRes]=await Promise.allSettled([series(cfg.pricePath),loadValuation()]);
   if(id!==moodToken||view!=='mood')return;
   const allPrices=prices.value||[];
   if(allPrices.length<2){
@@ -1117,12 +1123,13 @@ async function renderMood(){
   const valData=valRes.status==='fulfilled'?valRes.value:null;
   const etf=valData?.etf?.[mood]||null;
   const hist=valData?.history?.[mood]||null;
-  let histSource=hist?.source||'蛋卷基金';
+  let histSource=hist?.source||cfg.defaultSource;
+  const histBasis=hist?.basis||'指数口径';
   let histFallback=false;
   let rawRatios=Array.isArray(hist?.series)?hist.series.map(p=>[p[0],number(p[1])]).filter(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&valid(v)&&v>0).sort((a,b)=>a[0].localeCompare(b[0])):[];
-  if(!rawRatios.length){
+  if(!rawRatios.length&&cfg.homPe){
     try{
-      rawRatios=await series((ndx?'ndx':'sp500')+'/forward-pe','trailing');
+      rawRatios=await series(cfg.homPe,'trailing');
       if(id!==moodToken||view!=='mood')return;
       histSource='History of Market';
       histFallback=true;
@@ -1131,7 +1138,7 @@ async function renderMood(){
   const stats=peStats(rawRatios,minDate,years,histFallback);
   const {ratios,curr:currIdxPe,rank}=stats;
   const px=indices[mood]?.px||last;
-  const etfTicker=ndx?'QQQ':'VOO';
+  const etfTicker=cfg.ticker;
   const fwd=etf?.forward||(valid(etf?.forwardPe)?{value:etf.forwardPe,asOf:etf.asOf,source:etf.source,basis:etfTicker,url:etf.url}:null);
   const fwdVal=fwd&&valid(fwd.value)?fixed(fwd.value,fwd.source==='FactSet'?1:2):'—';
   const srcLink=(src,dt,fallback)=>src&&dt?(src.url?`<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.source)}</a>`:esc(src.source))+' '+esc(dt.slice(5)):fallback;
@@ -1142,7 +1149,7 @@ async function renderMood(){
   const sourceLabel=histFallback?`${histSource} · 按月重采样`:histSource;
   const sampleFoot=!stats.sample.length
     ?'历史市盈率暂不可用'
-    :`分位样本（指数口径 · ${esc(sourceLabel)}）　${stats.sample[0][0]} 至 ${stats.sample.at(-1)[0]} · ${stats.sample.length} 条 · `
+    :`分位样本（${esc(histBasis)} · ${esc(sourceLabel)}）　${stats.sample[0][0]} 至 ${stats.sample.at(-1)[0]} · ${stats.sample.length} 条 · `
       +(stats.enough?`中位数 ${fixed(stats.median)} · 区间 ${fixed(stats.min)}–${fixed(stats.max)}`:`历史不足 ${years} 年（暂不计算分位）`);
   host.innerHTML=`<div class="line"><h2>${name}估值</h2><small>日线 ${date}</small></div>
     <div class="box"><div class="metrics val-grid"><div><span>${name}</span><b>${px.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${pct(indices[mood]?.change??delta)}</div>

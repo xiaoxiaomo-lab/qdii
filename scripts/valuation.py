@@ -1,4 +1,4 @@
-"""Generate the static Pages valuation snapshot for QQQ, VOO, and 10Y index PE."""
+"""Generate the static Pages valuation snapshot for QQQ, VOO, DIA, and 10Y index PE."""
 import html
 import json
 import math
@@ -26,6 +26,11 @@ VANGUARD_VOO_ADVISORS = (
 VANGUARD_VOO_INVESTOR = (
     "https://investor.vanguard.com/investment-products/etfs/profile/voo"
 )
+SSGA_DIA_URL = (
+    "https://www.ssga.com/us/en/intermediary/etfs/"
+    "state-street-spdr-dow-jones-industrial-average-etf-trust-dia"
+)
+WORLDPERATIO_DOW_URL = "https://worldperatio.com/index/dow-jones/"
 FACTSET_EARNINGS_INSIGHT = "https://advantage.factset.com/earningsinsight"
 DANJUAN_PE_HISTORY = (
     "https://danjuanfunds.com/djapi/index_eva/pe_history/{code}?day=all"
@@ -90,6 +95,18 @@ def parse_iso_date(value):
         if re.fullmatch(pattern, text):
             return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
     raise ValueError(f"Unrecognised date: {value!r}")
+
+
+def _parse_english_date(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid date type")
+    text = re.sub(r"\s+", " ", value.replace(",", " ")).strip()
+    for fmt in ("%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    raise ValueError(f"Unrecognised English date: {value!r}")
 
 
 def invesco_qqq(data):
@@ -279,6 +296,125 @@ def danjuan_history(data):
     }
 
 
+def _ssga_section(page_html, title):
+    m_sec = re.search(
+        rf"<h2[^>]*>\s*{re.escape(title)}\b(.*?)</table>",
+        page_html,
+        re.S | re.I,
+    )
+    if not m_sec:
+        return None, {}
+    blk = m_sec.group(1)
+    m_date = re.search(r"as\s+of\s+([A-Za-z]{3,9}\s+\d{1,2},?\s+20\d\d)", blk, re.I)
+    as_of = _parse_english_date(m_date.group(1)) if m_date else None
+    rows = {}
+    for row_html in re.findall(r"<tr[^>]*>(.*?)</tr>", blk, re.S):
+        m_th = re.search(r"<th[^>]*>(.*?)</th>", row_html, re.S)
+        m_td = re.search(r"<td[^>]*>(.*?)</td>", row_html, re.S)
+        if not m_th or not m_td:
+            continue
+        th_clean = re.sub(
+            r'<span[^>]*class="[^"]*\binfo\b[^"]*"[^>]*>.*?</span>',
+            " ",
+            m_th.group(1),
+            flags=re.S | re.I,
+        )
+        label = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", th_clean))).strip()
+        val = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m_td.group(1)))).strip()
+        if label:
+            rows[label] = val
+    return as_of, rows
+
+
+def ssga_dia(page_html):
+    if "dow jones industrial average" not in page_html.lower():
+        raise ValueError("Unexpected page content for DIA")
+    fund_date, fund_rows = _ssga_section(page_html, "Fund Characteristics")
+    idx_date, idx_rows = _ssga_section(page_html, "Index Characteristics")
+    if "Price/Earnings" in fund_rows:
+        pe_raw = fund_rows["Price/Earnings"]
+        as_of = fund_date or idx_date
+    elif "Price/Earnings" in idx_rows:
+        pe_raw = idx_rows["Price/Earnings"]
+        as_of = idx_date or fund_date
+    else:
+        raise ValueError("DIA Price/Earnings not found")
+    if not as_of:
+        raise ValueError("DIA as-of date not found")
+
+    result = {
+        "ticker": "DIA",
+        "source": "State Street",
+        "url": SSGA_DIA_URL,
+        "asOf": as_of,
+        "pe": parse_ratio(pe_raw),
+    }
+    fwd_raw = fund_rows.get("Price/Earnings Ratio FY1") or idx_rows.get(
+        "Price/Earnings Ratio FY1"
+    )
+    if fwd_raw is not None:
+        fwd = parse_ratio(fwd_raw)
+        result["forwardPe"] = fwd
+        result["forward"] = {
+            "value": fwd,
+            "asOf": fund_date or idx_date or as_of,
+            "source": "State Street",
+            "basis": "DIA",
+            "url": SSGA_DIA_URL,
+        }
+    pb_raw = fund_rows.get("Price/Book Ratio") or idx_rows.get("Price/Book Ratio")
+    if pb_raw is not None:
+        try:
+            result["pb"] = parse_ratio(pb_raw, low=0.1, high=100.0)
+        except ValueError:
+            pass
+    return result
+
+
+def worldperatio_dow_history(page_html):
+    if "dow jones" not in page_html.lower():
+        raise ValueError("Unexpected page content for WorldPERatio Dow Jones")
+    m_arr = re.search(r"detailPE_data\s*=\s*(\[\[.*?\]\s*,?\s*\])", page_html, re.S)
+    if not m_arr:
+        raise ValueError("Missing detailPE_data in WorldPERatio page")
+    by_date = {}
+    for y, mo, d, val in re.findall(
+        r"\[Date\.UTC\(\s*(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)\s*,\s*([0-9.]+)\s*\]",
+        m_arr.group(1),
+    ):
+        try:
+            dt = datetime(int(y), int(mo) + 1, int(d)).strftime("%Y-%m-%d")
+            pe = parse_ratio(val)
+        except ValueError:
+            continue
+        by_date[dt] = pe
+    rows = [[d, p] for d, p in sorted(by_date.items())]
+    if not rows:
+        raise ValueError("No valid WorldPERatio Dow PE points parsed")
+
+    plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page_html))
+    m_calc = re.search(r"calculated on\s+(\d{1,2}\s+[A-Za-z]+\s+20\d\d)", plain, re.I)
+    if m_calc:
+        try:
+            calc_date = _parse_english_date(m_calc.group(1))
+            if calc_date[:7] == rows[-1][0][:7] and calc_date >= rows[-1][0]:
+                rows[-1][0] = calc_date
+        except ValueError:
+            pass
+
+    cutoff = f"{int(rows[-1][0][:4]) - 10}-01-01"
+    rows = [r for r in rows if r[0] >= cutoff]
+    if len(rows) < 60:
+        raise ValueError(f"Too few WorldPERatio Dow PE history points: {len(rows)}")
+    return {
+        "source": "WorldPERatio",
+        "basis": "DIA/道指口径",
+        "asOf": rows[-1][0],
+        "pe": rows[-1][1],
+        "series": rows,
+    }
+
+
 def _fetch_voo():
     try:
         return vanguard_voo_advisors(download_text(VANGUARD_VOO_ADVISORS))
@@ -298,8 +434,10 @@ def collect(previous=None):
     tasks = [
         ("etf", "ndx", "Invesco QQQ", lambda: invesco_qqq(download_json(INVESCO_QQQ_API))),
         ("etf", "sp", "Vanguard VOO", _fetch_voo),
+        ("etf", "dow", "State Street DIA", lambda: ssga_dia(download_text(SSGA_DIA_URL))),
         ("history", "ndx", "Danjuan NDX", lambda: danjuan_history(download_json(DANJUAN_PE_HISTORY.format(code="NDX")))),
         ("history", "sp", "Danjuan SP500", lambda: danjuan_history(download_json(DANJUAN_PE_HISTORY.format(code="SP500")))),
+        ("history", "dow", "WorldPERatio Dow", lambda: worldperatio_dow_history(download_text(WORLDPERATIO_DOW_URL))),
     ]
 
     for group, key, label, loader in tasks:
