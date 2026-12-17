@@ -1072,6 +1072,24 @@ async function renderVix(id,host){
   else $('#vixSpark').hidden=true;
   syncVixLive();
 }
+function peStats(rawRatios,minDate,years,resampleMonthly=false){
+  const ratios=rawRatios.filter(([d])=>d>=minDate);
+  if(!ratios.length)return {ratios,sample:[],curr:null,rank:null,median:null,min:null,max:null,enough:false};
+  let sample=ratios;
+  if(resampleMonthly){
+    const byMonth=new Map();
+    for(const p of ratios)byMonth.set(p[0].slice(0,7),p);
+    sample=[...byMonth.values()];
+  }
+  const curr=sample.at(-1)[1];
+  const spanDays=(Date.parse(sample.at(-1)[0]+'T00:00:00Z')-Date.parse(sample[0][0]+'T00:00:00Z'))/days;
+  const enough=sample.length>1&&spanDays>=years*365*0.85;
+  const vals=sample.map(p=>p[1]).sort((a,b)=>a-b);
+  const mid=vals.length>>1;
+  const median=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2;
+  const rank=enough?sample.filter(p=>p[1]<=curr).length/sample.length*100:null;
+  return {ratios,sample,curr,rank,median,min:vals[0],max:vals.at(-1),enough};
+}
 async function renderMood(){
   clearTimeout(vxTimer);
   const id=++moodToken,host=$('#chart'),vix=mood==='vix',ndx=mood==='ndx';
@@ -1100,17 +1118,18 @@ async function renderMood(){
   const etf=valData?.etf?.[mood]||null;
   const hist=valData?.history?.[mood]||null;
   let histSource=hist?.source||'蛋卷基金';
+  let histFallback=false;
   let rawRatios=Array.isArray(hist?.series)?hist.series.map(p=>[p[0],number(p[1])]).filter(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&valid(v)&&v>0).sort((a,b)=>a[0].localeCompare(b[0])):[];
   if(!rawRatios.length){
     try{
       rawRatios=await series((ndx?'ndx':'sp500')+'/forward-pe','trailing');
       if(id!==moodToken||view!=='mood')return;
       histSource='History of Market';
+      histFallback=true;
     }catch{}
   }
-  const ratios=rawRatios.filter(([d])=>d>=minDate);
-  const currIdxPe=ratios.at(-1)?.[1];
-  const rank=ratios.length>1?ratios.filter(p=>p[1]<=currIdxPe).length/ratios.length*100:null;
+  const stats=peStats(rawRatios,minDate,years,histFallback);
+  const {ratios,curr:currIdxPe,rank}=stats;
   const px=indices[mood]?.px||last;
   const etfTicker=ndx?'QQQ':'VOO';
   const fwd=etf?.forward||(valid(etf?.forwardPe)?{value:etf.forwardPe,asOf:etf.asOf,source:etf.source,basis:etfTicker,url:etf.url}:null);
@@ -1119,14 +1138,20 @@ async function renderMood(){
   const part1=etf?[etf.asOf?`${etfTicker} 官方截至 ${etf.asOf}`:'',valid(etf.pb)?`PB ${fixed(etf.pb)}`:''].filter(Boolean).join(' · '):'';
   const part2=(valid(fwd?.avg5y)||valid(fwd?.avg10y))?'FactSet 远期 PE '+[valid(fwd.avg5y)?'5年均值 '+fixed(fwd.avg5y,1):'',valid(fwd.avg10y)?'10年均值 '+fixed(fwd.avg10y,1):''].filter(Boolean).join(' · '):'';
   const metaText=[part1,part2].filter(Boolean).join(' ｜ ');
+  const idxSub=valid(currIdxPe)?('指数 PE '+fixed(currIdxPe)+(stats.enough?'':` · 历史不足${years}年`)):'历史暂缺';
+  const sourceLabel=histFallback?`${histSource} · 按月重采样`:histSource;
+  const sampleFoot=!stats.sample.length
+    ?'历史市盈率暂不可用'
+    :`分位样本（指数口径 · ${esc(sourceLabel)}）　${stats.sample[0][0]} 至 ${stats.sample.at(-1)[0]} · ${stats.sample.length} 条 · `
+      +(stats.enough?`中位数 ${fixed(stats.median)} · 区间 ${fixed(stats.min)}–${fixed(stats.max)}`:`历史不足 ${years} 年（暂不计算分位）`);
   host.innerHTML=`<div class="line"><h2>${name}估值</h2><small>日线 ${date}</small></div>
     <div class="box"><div class="metrics val-grid"><div><span>${name}</span><b>${px.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>${pct(indices[mood]?.change??delta)}</div>
       <div><span>${etfTicker} PE</span><b>${etf&&valid(etf.pe)?fixed(etf.pe):'—'}</b><small>${srcLink(etf,etf?.asOf,'官网暂不可用')}</small></div>
       <div><span>Forward PE</span><b>${fwdVal}</b><small>${srcLink(fwd,fwd?.asOf,'暂不可用')}</small></div>
-      <div><span>近${years}年 PE 分位</span><b>${valid(rank)?fixed(rank,1)+'%':'—'}</b><small>${valid(currIdxPe)?'指数 PE '+fixed(currIdxPe):'历史暂缺'}</small></div></div>
+      <div><span>近${years}年 PE 分位</span><b>${valid(rank)?fixed(rank,1)+'%':'—'}</b><small>${idxSub}</small></div></div>
       ${valid(rank)?`<div class="track"><i style="left:${rank}%"></i></div>`:''}${metaText?`<div class="val-sub">${esc(metaText)}</div>`:''}</div>
     <div class="line"><div style="color:var(--blue)">━ ${name} ${ratios.length?'<span style="color:var(--gold)">　━ 指数 PE (TTM)</span>':''}</div><div class="groups" style="margin:0">${[1,3,5,10].map(n=>`<button data-years="${n}" aria-pressed="${years===n}">${n}年</button>`).join('')}</div></div>
-    <div id="plot"></div><small>${ratios.length?`分位样本（指数口径 · ${esc(histSource)}）　${ratios[0][0]} 至 ${ratios.at(-1)[0]} · ${ratios.length} 条`:'历史市盈率暂不可用'}</small>`;
+    <div id="plot"></div><small>${sampleFoot}</small>`;
   plot($('#plot'),points,name,v=>fixed(v),ratios.filter(([d])=>d>=points[0][0]&&d<=date));
 }
 function theme(value){
