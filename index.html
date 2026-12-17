@@ -368,6 +368,8 @@ function shares(cat,groups){
 }
 shares('ndx','华夏/015299A/015300C 易方达/161130A/012870C 广发/270042A/006479C/021778F 国泰/160213 招商/019547A/019548C 汇添富/018966A/018967C 南方/016452A/016453C/021000I 博时/016055A/016057C 摩根/019172A/019173C 建信/539001A/012752C 宝盈/019736A/019737C 万家/019441A/019442C 华泰柏瑞/019524A/019525C 大成/000834A/008971C 嘉实/016532A/016533C 天弘/018043A/018044C/022525D 华安/040046A/014978C');
 shares('sp','华夏/018064A/018065C 易方达/161125A/012860C 博时/050025A/006075C/018738E 摩根/017641A/019305C 国泰/017028A/017030C 天弘/007721A/007722C');
+// 南方纳指 I、广发纳指 F 仅展示直销限额，没有代销额度。
+const noAgencyQuota=new Set(['021000','021778']);
 const symbol=code=>(code[0]==='5'?'sh':'sz')+code;
 const fundCode = code => /^(?:5\d|1[568])\d{4}$/.test(code);
 let watch=read('watch',defaults).filter(f=>fundCode(f.code)&&Object.hasOwn(cats,f.cat));
@@ -643,11 +645,12 @@ function marketRow(fund){
 }
 function quotaRow(fund){
   const {code}=fund,d=quotaFailures.has(code)?{}:info[code]||{};
-  const status=quotaFailures.has(code)?'失败':d.status||'';
+  const agencyUnavailable=noAgencyQuota.has(code);
+  const status=agencyUnavailable?'':quotaFailures.has(code)?'失败':d.status||'';
   const paused=/暂停申购|封闭|不可申购|关闭/.test(status);
-  const limit=paused?0:(status && status!=='--' && d.max>0 && d.max<1e11 ? d.max : null);
-  const label=paused?'暂停':limit?limit.toLocaleString('zh-CN'):status==='开放申购'?'开放':status||'—';
-  return {...fund,...returns[code],limit,label,paused,dir:currentLimit(code),fee:fees[code]?.total??fees[code]?.base,partial:fees[code]?.total==null,nav:d.nav,status,error:deviation[code]};
+  const limit=agencyUnavailable?null:paused?0:(status && status!=='--' && d.max>0 && d.max<1e11 ? d.max : null);
+  const label=agencyUnavailable?'—':paused?'暂停':limit?limit.toLocaleString('zh-CN'):status==='开放申购'?'开放':status||'—';
+  return {...fund,...returns[code],limit,label,paused,agencyUnavailable,dir:currentLimit(code),fee:fees[code]?.total??fees[code]?.base,partial:fees[code]?.total==null,nav:d.nav,status,error:deviation[code]};
 }
 let barsAt=0,refreshTimer,queuedRefresh=false;
 async function refresh(){
@@ -784,7 +787,7 @@ function renderTable(){
     $('#stamp').textContent='代销 '+(loadingQuota?'查询中':offStamp||'待查询');
     if(!loadingQuota && offStamp)rows.forEach(loadDeviation);
     const limits=rows.map(r=>r.limit).filter(v=>v>0);
-    $('#qsummary').textContent=`代销有额度 ${limits.length} 只${limits.length?' · 最高 '+Math.max(...limits).toLocaleString('zh-CN')+' 元/日':''}。直销已核实 ${rows.filter(r=>valid(r.dir)).length} 只，点击基金名查看来源。“—”表示未核实，实际申购以销售渠道为准。`;
+    $('#qsummary').textContent=`代销有额度 ${limits.length} 只${limits.length?' · 最高 '+Math.max(...limits).toLocaleString('zh-CN')+' 元/日':''}。直销已核实 ${rows.filter(r=>valid(r.dir)).length} 只，点击基金名查看来源。直销栏“—”表示未核实；南方纳指 I、广发纳指 F 的代销栏“—”表示无代销额度。实际申购以销售渠道为准。`;
   }
   sheet.style.setProperty('--offset',Math.ceil(sheet.getBoundingClientRect().top+scrollY)+'px');
 }
@@ -850,7 +853,7 @@ function quotaDetail(code){
     ${provider?`<p><a href="${link}" target="_blank" rel="noopener">${provider}官网</a> · ${provider==='广发基金'?'个人交易限额':'产品状态及限额'}</p>`:''}
     ${valid(r.dir)?`<p>采集时间　${esc(stamp)}（北京时间）</p><p>官网上限不代表个人剩余额度，申购状态以实际交易页面为准。</p>`:''}
     ${valid(manual?.amount)?`<p>本机历史手记　${manual.amount} 元（${esc(manual.date)}），未纳入表格。</p>`:''}</div>
-    <div class="box"><h3>代销额度　${esc(r.label)}${r.limit?' 元/日':''}</h3><p>天天基金申购状态　${esc(r.status||'未获取')}</p><p>单位净值　${fixed(r.nav,4)}　${esc(d?.date)}</p><p>${r.partial?'管托费':'持有费率'}　${rate(r.fee)}　近一年　${pct(r['1N'])}</p></div>`);
+    <div class="box"><h3>代销额度　${esc(r.label)}${r.limit?' 元/日':''}</h3>${r.agencyUnavailable?'<p>该份额为直销产品，没有代销额度。</p>':'<p>天天基金申购状态　'+esc(r.status||'未获取')+'</p>'}<p>单位净值　${fixed(r.nav,4)}　${esc(d?.date)}</p><p>${r.partial?'管托费':'持有费率'}　${rate(r.fee)}　近一年　${pct(r['1N'])}</p></div>`);
 }
 // 每个有效交易日等权。偶数个样本的中位数取中间两项的平均值。
 function premiumReferences(points){
