@@ -291,7 +291,7 @@ dialog .tools{margin:10px 0}
     <article class="box"><h2>场内溢价怎么算？</h2>
       <p>IOPV 溢价率 =（现价 ÷ 基金份额参考净值 − 1）× 100%。LOF 或缺少 IOPV 的基金使用已披露单位净值，表中另作标注。点击基金名可查看计算依据与历史溢价。</p>
       <p>盘中估算溢价率 =（现价 ÷ 估算净值 − 1）× 100%。美股 ETF 的估算净值为 IOPV ×（1 + 期货变动率）。纳指和纳指科技用 NQ，标普用 ES，道指用 YM，美国50 用 70% ES 和 30% NQ。期货变动率按当日分时首末价格估算，可能偏离实际跟踪指数。</p>
-      <p>纳指、标普 LOF 以披露净值为起点，按净值日至最新美股日线的指数变化、美元兑人民币日线变化和期货变动推算。汇率基准取净值次日或之前最近日线，美股常规交易时段不叠加期货。缺少必要数据时显示“—”。估算未考虑仓位、分红、费用和精确的换汇时点。</p>
+      <p>纳指、标普 LOF 以披露净值为起点，按净值日至最新美股日线的指数变化、中国货币网净值日到最新公布日的美元兑人民币中间价变化和期货变动推算。指数已覆盖的时段不重复修正，跨日缺少纽约收盘报价时用下一交易日的期货参考价近似。缺少必要数据时显示“—”。估算未考虑仓位、分红、费用和精确的换汇时点。</p>
     </article>
     <article class="box"><h2>数据来源和更新频率</h2>
       <ul>
@@ -460,7 +460,7 @@ async function sina(key){
   const [data]=await remoteScript('https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_future=/GlobalFuturesService.getGlobalFuturesMinLine?symbol='+key+'&_='+Date.now(),['_future']);
   const lines=data?.minLine_1d;
   if(!lines?.length)throw Error('期货暂无分时');
-  return {value:change(number(lines.at(-1)[1]),number(lines[0][1])),date:lines[0][0],at:lines.at(-1).at(-1)};
+  return {lines,value:change(number(lines.at(-1)[1]),number(lines[0][1])),date:lines[0][0],at:lines.at(-1).at(-1)};
 }
 async function daily(s,n=30){
   const us=s.startsWith('us');
@@ -617,31 +617,74 @@ function fut(cat){
   if(cat==='us50')return valid(n?.value)&&valid(e?.value)?n.value*.3+e.value*.7:null;
   return ({ndx:n,tech:n,dow:y,sp:e})[cat]?.value??null;
 }
-function ratio(key,date){
-  const rows=bars[key];
-  const base=rows?.findLast(([d])=>d<=date);
-  return base?rows.at(-1)[1]/base[1]:null;
+function parityRows(data){
+  const col=data?.data?.searchlist?.indexOf('USD/CNY');
+  if(!(col>=0))throw Error('缺少美元中间价');
+  const rows=data.records.map(r=>[r.date,number(r.values[col])])
+    .filter(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&v>0&&d<=today())
+    .sort((a,b)=>a[0].localeCompare(b[0]));
+  if(!rows.length)throw Error('中间价暂缺');
+  return rows;
 }
-const nyClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',hour:'2-digit',minute:'2-digit',weekday:'short'});
-function usOpen(){
-  const local=nyClock.format(new Date());
-  const hm=local.slice(-5);
-  return !/Sat|Sun/.test(local)&&hm>='09:30'&&hm<'16:00';
+async function loadParity(){
+  const r=await fetch('https://www.chinamoney.com.cn/ags/ms/cm-u-bk-ccpr/CcprHisNew?currency=USD%2FCNY&pageSize=30',
+    {cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!r.ok)throw Error();
+  return parityRows(await r.json());
+}
+const nyTime=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function lofCorrection(future,date){
+  if(!future?.lines?.length)return null;
+  const lines=future.lines;
+  const stamp=row=>Date.parse(String(row.at(-1)).replace(' ','T')+'+08:00');
+  const end=stamp(lines.at(-1));
+  if(!valid(end))return null;
+  const ny=nyTime.format(end),day=ny.slice(0,10);
+  if(day<date)return null;
+  // 同日指数已包含盘中行情，收盘后只计纽约 16:00 以后的期货变动。
+  if(day===date&&ny.slice(-5)<='16:00')return {value:0,label:'指数已覆盖'};
+  const close=[20,21].map(h=>Date.parse(date+'T'+h+':00:00Z')).find(t=>nyTime.format(t).endsWith('16:00'));
+  if(!close||end<close)return null;
+  const anchor=lines.findLast(r=>stamp(r)<=close&&stamp(r)>=close-60000);
+  if(anchor&&anchor!==lines[0]){
+    const value=change(number(lines.at(-1)[1]),number(anchor[1]));
+    if(valid(value))return {value,label:'纽约收盘附近'};
+  }
+  // 跨交易日的新浪分时只有本场数据，首行第二列为本场参考价。
+  const next=new Date(date+'T00:00:00Z');
+  do{next.setUTCDate(next.getUTCDate()+1)}while([0,6].includes(next.getUTCDay()));
+  if(future.date===next.toISOString().slice(0,10)&&stamp(lines[0])>close&&valid(future.value))
+    return {value:future.value,label:'上一结算参考价估算'};
+  return null;
+}
+function lofEstimate(cat,d){
+  const ndx=cat==='ndx',key=ndx?'NQ':'ES',ix=bars[ndx?'usNDX':'usINX'];
+  const base=ix?.findLast(([day])=>day<=d.date),last=ix?.at(-1);
+  if(!base||!last||last[0]<d.date||Date.parse(d.date)-Date.parse(base[0])>4*days)return null;
+  const fx=bars.parity,from=fx?.find(([day])=>day===d.date),to=fx?.at(-1);
+  if(!from||!to||to[0]<d.date||Date.parse(today())-Date.parse(to[0])>4*days)return null;
+  if(trading()&&to[0]!==today())return null;
+  const correction=lofCorrection(futures[key],last[0]);
+  if(!correction)return null;
+  const indexRatio=last[1]/base[1],fxRatio=to[1]/from[1];
+  const est=d.nav*indexRatio*fxRatio*(1+correction.value/100);
+  return {est,correction:correction.value,detail:
+    '指数 '+base[0]+' 至 '+last[0]+' '+percent((indexRatio-1)*100)+
+    '　美元中间价 '+from[0]+' '+fixed(from[1],4)+' → '+to[0]+' '+fixed(to[1],4)+
+    '　'+key+' '+correction.label+' '+percent(correction.value)};
 }
 function marketRow(fund){
   const {code,cat}=fund,q=quotes[code]||{},d=info[code];
   const base=q.iopv>0?q.iopv:(d?.nav||q.nav);
   const premium=q.price>0?(change(q.price,base)??q.vendor):null;
   const adj=fut(cat);
-  let est=null;
+  let est=null,lof=null;
   if(!errorQuote && q.iopv>0 && valid(adj))est=base*(1+adj/100);
   if(!errorQuote && !(q.iopv>0) && d?.nav>0 && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && ['ndx','sp'].includes(cat)){
-    const ix=ratio(cat==='ndx'?'usNDX':'usINX',d.date);
-    const fx=ratio('whUSDCNY',new Date(Date.parse(d.date)+days).toISOString().slice(0,10));
-    const correction=usOpen()?0:adj;
-    if(ix&&fx&&valid(correction))est=d.nav*ix*fx*(1+correction/100);
+    lof=lofEstimate(cat,d);
+    est=lof?.est??null;
   }
-  return {...fund,...returns[code],...q,name:fund.name,full:q.name,base,premium,est,live:change(q.price,est),fee:fees[code]?.base};
+  return {...fund,...returns[code],...q,name:fund.name,full:q.name,base,premium,est,lof,live:change(q.price,est),fee:fees[code]?.base};
 }
 function quotaRow(fund){
   const {code}=fund,d=quotaFailures.has(code)?{}:info[code]||{};
@@ -672,7 +715,8 @@ async function refresh(){
   });
   if(Date.now()-barsAt>60000){
     barsAt=Date.now();
-    for(const key of ['usNDX','usINX','whUSDCNY'])jobs.push(daily(key).then(rows=>{bars[key]=rows}).catch(()=>{delete bars[key]}));
+    if(bars.parity?.at(-1)?.[0]!==today())jobs.push(loadParity().then(rows=>{bars.parity=rows}).catch(()=>{}));
+    for(const key of ['usNDX','usINX'])jobs.push(daily(key).then(rows=>{bars[key]=rows}).catch(()=>{delete bars[key]}));
   }
   let received=0;
   try{
@@ -817,15 +861,19 @@ async function fieldDetail(code){
   const r=marketRow(watch.find(f=>f.code===code));
   openDialog(r.name+' · '+code,`<div class="note">${esc(r.full)}　行情 ${formatTS(r.ts)}</div>
     <div class="metrics box"><div><span>现价</span><b>${fixed(r.price,3)}</b></div><div><span>${r.iopv>0?'IOPV':'单位净值'}</span><b>${fixed(r.base,4)}</b></div><div><span>估算净值</span><b>${fixed(r.est,4)}</b></div>
-    <div><span>参考溢价</span><b>${pct(r.premium)}</b></div><div><span>估算溢价</span><b>${pct(r.live)}</b></div><div><span>期货变动</span><b>${pct(fut(r.cat))}</b></div></div>
+    <div><span>参考溢价</span><b>${pct(r.premium)}</b></div><div><span>估算溢价</span><b>${pct(r.live)}</b></div><div><span>期货修正</span><b>${pct(r.iopv>0?fut(r.cat):r.lof?.correction)}</b></div></div>
     <h3>近一年历史溢价</h3><div class="note" id="history">正在对齐每日收盘价和基金净值…</div>
     <div class="note">历史值按同日收盘价 ÷ 单位净值 − 1 计算，净值披露有延迟，和盘中估算口径不同。</div>
     <div class="line"><a target="_blank" rel="noopener" href="https://fund.eastmoney.com/${code}.html">天天基金详情</a></div>`);
   const host=$('#history');
   const detail=$('#body .note');
   if(!(r.iopv>0)&&info[code]?.date)detail.textContent+='　净值日 '+info[code].date;
+  if(r.lof)detail.textContent+='　'+r.lof.detail;
   if(r.date)detail.textContent+='　收益截至 '+r.date;
-  if(!valid(r.live))detail.textContent+='　缺少估算所需数据';
+  if(!valid(r.live)){
+    const fxMissing=!(r.iopv>0)&&info[code]?.date&&(!bars.parity?.some(p=>p[0]===info[code].date)||(trading()&&bars.parity.at(-1)[0]!==today()));
+    detail.textContent+=fxMissing?'　缺少净值日或当日美元中间价':'　缺少估算所需数据';
+  }
   try{
     if(!historyCache[code]||historyCache[code].date!==today()){
       const [prices,{Datas}]=await Promise.all([daily(symbol(code),260),east(code,'HisNetList',{pageIndex:1,pageSize:300})]);
