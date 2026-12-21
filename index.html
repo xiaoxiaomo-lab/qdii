@@ -289,9 +289,9 @@ dialog .tools{margin:10px 0}
   </section>
   <section id="guide" class="panel" hidden>
     <article class="box"><h2>场内溢价怎么算？</h2>
-      <p>IOPV 溢价率 =（现价 ÷ 基金份额参考净值 − 1）× 100%。LOF 或缺少 IOPV 的基金使用已披露单位净值，表中另作标注。点击基金名可查看计算依据与历史溢价。</p>
+      <p>IOPV 溢价率 =（现价 ÷ 基金份额参考净值 − 1）× 100%。缺少 IOPV 的基金使用已披露单位净值，表中另作标注。点击基金名可查看计算依据与历史溢价。</p>
       <p>盘中估算溢价率 =（现价 ÷ 估算净值 − 1）× 100%。美股 ETF 的估算净值为 IOPV ×（1 + 期货变动率）。纳指和纳指科技用 NQ，标普用 ES，道指用 YM，美国50 用 70% ES 和 30% NQ。期货变动率按当日分时首末价格估算，可能偏离实际跟踪指数。</p>
-      <p>纳指、标普 LOF 以披露净值为起点，按净值日至最新美股日线的指数变化、中国货币网净值日到最新公布日的美元兑人民币中间价变化和期货变动推算。指数已覆盖的时段不重复修正，跨日缺少纽约收盘报价时用下一交易日的期货参考价近似。缺少必要数据时显示“—”。估算未考虑仓位、分红、费用和精确的换汇时点。</p>
+      <p>缺少 IOPV 的纳指100、标普500基金以披露净值为起点，按净值日至最新美股日线的指数变化、中国货币网净值日到最新公布日的美元兑人民币中间价变化和期货变动推算。指数已覆盖的时段不重复修正，跨日缺少纽约收盘报价时用下一交易日的期货参考价近似。缺少必要数据时显示“—”。估算未考虑仓位、分红、费用和精确的换汇时点。</p>
     </article>
     <article class="box"><h2>数据来源和更新频率</h2>
       <ul>
@@ -351,8 +351,8 @@ function track(cat,pairs){
     defaults.push({code,name,cat});
   }
 }
-track('ndx','513100国泰纳指 513110华泰柏瑞纳指 513300华夏纳指 513390博时纳指 513870富国纳指 159501嘉实纳指 159513大成纳指 159632华安纳指 159659招商纳指 159660汇添富纳指 159941广发纳指 159696易方达纳指 161130易方达纳指LOF');
-track('sp','513500博时标普500 513650南方标普500 159612国泰标普500 159655华夏标普500 161125易方达标普LOF');
+track('ndx','513100国泰纳指 513110华泰柏瑞纳指 513300华夏纳指 513390博时纳指 513870富国纳指 159501嘉实纳指 159513大成纳指 159632华安纳指 159659招商纳指 159660汇添富纳指 159941广发纳指 159696易方达纳指');
+track('sp','513500博时标普500 513650南方标普500 159612国泰标普500 159655华夏标普500');
 track('us50','513850易方达美国50 159577汇添富美国50');
 track('tech','159509景顺纳指科技');
 track('dow','513400鹏华道琼斯');
@@ -372,7 +372,8 @@ shares('sp','华夏/018064A/018065C 易方达/161125A/012860C 博时/050025A/006
 const noAgencyQuota=new Set(['021000','021778']);
 const symbol=code=>(code[0]==='5'?'sh':'sz')+code;
 const fundCode = code => /^(?:5\d|1[568])\d{4}$/.test(code);
-let watch=read('watch',defaults).filter(f=>fundCode(f.code)&&Object.hasOwn(cats,f.cat));
+const removedMarketCodes=new Set(['161125','161130']);
+let watch=read('watch',defaults).filter(f=>fundCode(f.code)&&!removedMarketCodes.has(String(f.code))&&Object.hasOwn(cats,f.cat));
 if(!watch.length)watch=defaults.slice();
 let view='market', cat='all', qcat='all', mood='ndx', years=10;
 const sort={market:['live',1],quota:['dir',-1]};
