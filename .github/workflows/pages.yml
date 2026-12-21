@@ -25,6 +25,8 @@ jobs:
           persist-credentials: false
       - name: Check parsers
         run: python3 -m unittest discover -s scripts
+      - name: Check fund and benchmark calculations
+        run: node --test scripts/test_tracking.js
       - name: Query official subscription limits
         run: python3 scripts/limits.py
       - name: Query ETF and index valuation snapshot
@@ -32,7 +34,7 @@ jobs:
       - name: Stage public files only
         run: |
           mkdir -p _site/data
-          cp index.html _site/
+          cp index.html tracking.js _site/
           cp data/direct.json _site/data/
           cp data/valuation.json _site/data/
       - uses: actions/upload-pages-artifact@v4

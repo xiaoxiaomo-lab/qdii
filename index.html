@@ -91,9 +91,19 @@ td.em{font-weight:650}
 :root[data-theme="dark"] .panel .tabs button[aria-pressed="true"]{box-shadow:0 1px 4px rgba(0,0,0,.32)}
 #quota .panel{padding-bottom:2px}
 #quota .sheet{--offset:205px}
+#quota table{width:calc(100cqw + 90px)}
+#quota col{width:var(--compact)}
+#trackingStatus{margin:-3px 0 9px;font-size:11px;color:var(--sub);flex-wrap:wrap}
+#trackingStatus small{font-size:inherit;white-space:nowrap}
+@container (min-width:560px){
+  #quota table{width:100cqw}
+  #quota col{width:var(--wide)}
+}
+@media(min-width:590px){#trackingStatus small{display:none}}
 #quota td:first-child button,#quota th:first-child button{text-align:left;padding-left:10px}
 #quota th:first-child button{padding-left:10px}
 #quota td{white-space:normal}
+#quota td:nth-child(n+4){white-space:nowrap}
 footer{text-align:center;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .box,fieldset{background:var(--paper);padding:15px;border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow);margin:10px 0}
 .box p,.box li{line-height:1.85;margin-top:5px;color:var(--sub)}
@@ -212,6 +222,9 @@ dialog .tools{margin:10px 0}
 @media(max-width:540px){
   .metrics.val-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   th{font-size:10px}#market th:nth-child(3),#market th:nth-child(4){font-size:9px}
+  #quota td{font-size:clamp(10px,3vw,12.5px)}
+  #quota td:first-child button,#quota th:first-child button{padding-left:5px}
+  #quota th button{padding-inline:0}
 }
 @media(max-width:420px){
   .wrap{padding:10px 10px 0}
@@ -278,6 +291,7 @@ dialog .tools{margin:10px 0}
     <div class="panel">
       <div class="line"><h2>场外额度</h2><small id="directStatus" role="status"></small><label><input type="checkbox" id="paused">显示暂停</label></div>
       <div class="tabs" id="qcats"><button data-cat="all">全部</button><button data-cat="ndx">纳指额度</button><button data-cat="sp">标普额度</button></div>
+      <div class="line" id="trackingStatus"><span role="status"></span><small>左滑查看跟踪误差</small></div>
     </div>
     <div class="sheet"><table aria-label="场外申购额度"></table><div class="empty" hidden>暂无可显示的基金，可勾选“显示暂停”查看。</div></div>
     <div class="note" id="qsummary"></div>
@@ -298,7 +312,8 @@ dialog .tools{margin:10px 0}
         <li>腾讯行情提供场内报价、IOPV、成交额、美股指数和历史日线。新浪财经提供股指期货分时。页面可见时，沪深交易时段每 5 秒查询，其他时间约每分钟查询。点击顶部状态可手动刷新。</li>
         <li>东方财富天天基金提供场外申购状态、单日上限、净值、费率与阶段收益。场内费率为管理费和托管费之和，场外另计销售服务费。区间收益采用基金净值口径，十年数据缺失时按净值历史补算，分红或拆分日使用披露的日增长率。</li>
         <li>代销限额单位为人民币元。直销栏按份额展示南方官网的限额说明和广发官网的个人申购上限，计划每天北京时间 08:23、13:23 采集。点击基金名查看官网来源。未覆盖或数据过期时显示“—”，不代表不限购。限额不是账户剩余额度，开放状态及实际申购以销售渠道为准。</li>
-        <li>跟踪误差为人民币基金与美元指数同期收益差的年化样本标准差，取最近最多 242 组，少于 200 组不展示。该估算含汇率影响，与基金合同基准可能不同。</li>
+        <li>场外近1年收益按复权净值计算。同类基金统一起止日期，基准为纳指100或标普500美元价格指数乘当日美元兑人民币汇率，不含指数分红再投资，可能与基金合同基准不同。点击基金名查看实际区间和基准收益。</li>
+        <li>跟踪偏差为近1年基金收益率减去人民币指数收益率，正值表示跑赢，负值表示跑输。年化跟踪误差衡量收益差的波动，按同期相邻匹配日的收益差计算样本标准差，再乘以 √242。少于 200 组不展示误差。即使持续跑输，误差也可能很小。</li>
         <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；DIA 市盈率与 Forward PE 采集自 State Street 官网；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，道琼斯十年历史市盈率与分位采集自 WorldPERatio（DIA/道指口径），各口径分别标注且未混拼。</li>
       </ul>
     </article>
@@ -308,6 +323,7 @@ dialog .tools{margin:10px 0}
 </main>
 <dialog id="modal" aria-labelledby="title"><div class="line"><h2 id="title"></h2><button class="plain close" aria-label="关闭">×</button></div><div id="body"></div></dialog>
 <div id="notice" role="status" hidden></div>
+<script src="./tracking.js"></script>
 <script>
 'use strict';
 const $ = selector => document.querySelector(selector);
@@ -505,13 +521,13 @@ function scheduleRender(){
   if(renderTimer)return;
   renderTimer=setTimeout(()=>{renderTimer=null;if(view==='market'||view==='quota')renderTable()},90);
 }
-async function fundFacts(code){
+async function fundFacts(code,withReturns){
   const work=[];
   if(!fees[code])work.push(east(code,'DetailInformation').then(({Datas:d})=>{
     const m=number(d.MGREXP),t=number(d.TRUSTEXP),s=number(d.SALESEXP);
     if(valid(m)&&valid(t))fees[code]={base:m+t,total:valid(s)?m+t+s:null};
   }));
-  if(!returns[code])work.push(east(code,'PeriodIncrease').then(({Datas,Expansion})=>{
+  if(withReturns&&!returns[code])work.push(east(code,'PeriodIncrease').then(({Datas,Expansion})=>{
     const values=Object.fromEntries(Datas.filter(r=>Object.hasOwn(periods,r.title)).map(r=>[r.title,number(r.syl)]));
     if(Object.values(values).some(valid))returns[code]={...values,date:Expansion?.TIME};
   }));
@@ -550,59 +566,67 @@ async function decade(code){
   scheduleRender();
   save('daily',{date:today(),fees,returns});
 }
-// 取最近 242 组同期收益差的样本标准差。人民币基金与美元指数之间包含汇率影响。
-function annualError(rows,points){
-  const index=new Map(points),spreads=[];
-  let last,acc=1;
-  for(const r of rows.slice().reverse()){
-    const pct=number(r.JZZZL),value=index.get(r.FSRQ);
-    if(!valid(pct)){last=null;acc=1;continue}
-    acc*=1+pct/100;
-    if(!value)continue;
-    if(last)spreads.push(acc-value/last);
-    last=value;
-    acc=1;
+const trackingPaths={ndx:'ndx/daily',sp:'sp500/price'};
+let tracking={};
+function loadTracking(force){
+  if(!force&&tracking.date===today())return;
+  const batch=tracking={date:today()};
+  // 两个指数共用长周期汇率。场内估值的短周期汇率仍单独刷新。
+  const fx=daily('whUSDCNY',400);
+  for(const [category,path] of Object.entries(trackingPaths)){
+    if(force)marketData.delete(path);
+    Promise.all([series(path),fx]).then(async ([index,rates])=>{
+      if(batch!==tracking)return;
+      const funds=offList.filter(f=>f.cat===category);
+      const data=await Promise.all(funds.map(async ({code})=>{
+        try{
+          const {Datas}=await east(code,'HisNetList',{pageIndex:1,pageSize:300});
+          return [code,Array.isArray(Datas)?Datas:[]];
+        }catch{return [code,[]]}
+      }));
+      if(batch===tracking)batch[category]=compareTracking(index,rates,Object.fromEntries(data));
+    }).catch(()=>{batch[category]=null}).finally(()=>{
+      if(batch===tracking)scheduleRender();
+    });
   }
-  const sample=spreads.slice(-242),n=sample.length;
-  if(n<200)return null;
-  const mean=sample.reduce((a,b)=>a+b,0)/n;
-  return Math.sqrt(242*sample.reduce((s,x)=>s+(x-mean)**2,0)/(n-1))*100;
-}
-const deviation={},attempted=new Set();
-async function loadDeviation({code,cat}){
-  if(attempted.has(code))return;
-  attempted.add(code);
-  try{
-    const ix=await series(cat==='ndx'?'ndx/daily':'sp500/price');
-    const {Datas}=await east(code,'HisNetList',{pageIndex:1,pageSize:300});
-    deviation[code]=annualError(Datas,ix);
-  }catch{deviation[code]=null}
-  scheduleRender();
 }
 const lastFacts=new Map();
-function loadFacts(list){
+function loadFacts(list,withReturns=true){
   for(const {code} of list){
     if(Date.now()-(lastFacts.get(code)||0)<600000)continue;
     lastFacts.set(code,Date.now());
-    fundFacts(code).then(()=>{if(fundCode(code))decade(code).catch(()=>{})});
+    fundFacts(code,withReturns).then(()=>{if(withReturns&&fundCode(code))decade(code).catch(()=>{})});
   }
 }
+function syncSessionDate(){
+  if(sessionDate===today())return;
+  sessionDate=today();
+  for(const group of [fees,returns])for(const code of Object.keys(group))delete group[code];
+  tracking={};marketData.clear();lastFacts.clear();lastVx=null;valuationPromise=null;offStamp='';
+  loadFacts(watch);
+}
 async function loadQuota(force=false){
+  syncSessionDate();
   loadDirect(force);
+  loadTracking(force);
   if(loadingQuota || (!force&&loadedQuota===today()))return;
   loadingQuota=true;
-  if(force)attempted.clear();
+  const date=today();
   renderTable();
   const result=await Promise.allSettled(offList.map(({code})=>basic(code)));
+  loadingQuota=false;
+  if(date!==today()){
+    if(view==='quota')loadQuota();
+    return;
+  }
   result.forEach((r,i)=>{
     const code=offList[i].code;
     if(r.status==='rejected')quotaFailures.add(code);else quotaFailures.delete(code);
   });
   const success=result.filter(r=>r.status==='fulfilled').length;
-  loadedQuota=success===offList.length?today():'';
+  loadedQuota=success===offList.length?date:'';
   offStamp=success?`${today().slice(5)} ${time().slice(0,5)}${success<offList.length?' · 部分失败':''}`:'刷新失败';
-  loadingQuota=false;
-  loadFacts(offList);
+  loadFacts(offList,false);
   if(view==='quota')renderTable();
 }
 function decodeQuote(row){
@@ -694,18 +718,16 @@ function quotaRow(fund){
   const paused=/暂停申购|封闭|不可申购|关闭/.test(status);
   const limit=agencyUnavailable?null:paused?0:(status && status!=='--' && d.max>0 && d.max<1e11 ? d.max : null);
   const label=agencyUnavailable?'—':paused?'暂停':limit?limit.toLocaleString('zh-CN'):status==='开放申购'?'开放':status||'—';
-  return {...fund,...returns[code],limit,label,paused,agencyUnavailable,dir:currentLimit(code),fee:fees[code]?.total??fees[code]?.base,partial:fees[code]?.total==null,nav:d.nav,status,error:deviation[code]};
+  const stats=tracking[fund.cat]?.results[code];
+  return {...fund,limit,label,paused,agencyUnavailable,dir:currentLimit(code),fee:fees[code]?.total??fees[code]?.base,partial:fees[code]?.total==null,nav:d.nav,status,
+    '1N':stats?.fundReturn,difference:stats?.difference,error:stats?.error};
 }
 let barsAt=0,refreshTimer,queuedRefresh=false;
 async function refresh(){
   if(loading){queuedRefresh=true;return}
   loading=true;
   const started=Date.now();
-  if(sessionDate!==today()){
-    sessionDate=today();
-    for(const group of [fees,returns])for(const code of Object.keys(group))delete group[code];
-    attempted.clear();marketData.clear();lastFacts.clear();lastVx=null;valuationPromise=null;loadFacts(watch);offStamp='';
-  }
+  syncSessionDate();
   const button=$('#refresh');
   button.disabled=true;
   if(!stamp){button.textContent='连接中';button.dataset.state='busy'}
@@ -765,12 +787,16 @@ function drawTickers(){
 }
 
 
-// 表格前六列占满可视宽度，后续列可横向滚动，保留基金名和表头。
+// 窄屏前六列占满可视宽度，后续列横向滚动。场外列的第四项是宽屏占比。
 const cols={
   market:[['name','基金',24.5],['price','现价',12.5],['premium','IOPV溢价率',17],['live','实时溢价率',18],['day','涨跌<small>成交额</small>',16],['fee','管托费',12],
     ['base','参考净值',82],['est','估算净值',82],['amount','成交额',80],...Object.entries(periods).map(([key,label])=>[key,label,80])],
-  quota:[['name','基金',29],['limit','代销',14],['dir','直销',13],['fee','费率',13],['1N','近1年',16],['error','跟踪误差',15]]
+  quota:[['name','基金',27,22],['limit','代销',13,11],['dir','直销',13,11],['fee','费率',13,11],['1N','近1年',17,14],['difference','跟踪偏差',17,15],['error','年化跟踪误差',90,16]]
 };
+function trackingChange(value,unit='%'){
+  const rounded=valid(value)?Number(fixed(value)):null;
+  return valid(rounded)?`<span class="${tone(rounded)}">${rounded>0?'+':''}${fixed(rounded)}${unit}</span>`:'—';
+}
 function amount(v){
   return !valid(v)?'—':v>=10000?fixed(v/10000)+'亿':Math.round(v)+'万';
 }
@@ -781,6 +807,7 @@ function cell(r,key){
     case 'price':return v>0?fixed(v,3):'—';
     case 'day':return pct(v)+`<small>${amount(r.amount)}</small>`;
     case 'amount':return amount(v);
+    case 'difference':return trackingChange(v);
     case 'error':return rate(v);
     case 'fee':return rate(v)+(r.partial&&valid(v)?'<small>仅管托</small>':'');
     case 'base':case 'est':case 'nav':return v>0?fixed(v,4):'—';
@@ -808,8 +835,12 @@ function renderTable(){
   const sheet=$('#'+view+' .sheet'),table=sheet.querySelector('table');
   const columns=cols[view];
   if(!table.tHead){
-    table.innerHTML=`<colgroup>${columns.map(([,label,width],i)=>`<col style="width:${width}${i<6?'cqw':'px'}">`).join('')}</colgroup><thead><tr>${columns.map(([k])=>`<th><button data-key="${k}"></button></th>`).join('')}</tr></thead><tbody></tbody>`;
-    table.style.width=market?'calc(100cqw + 1044px)':'100cqw';
+    const widths=columns.map(([,,width,wide],i)=>{
+      const size=width+(i<6?'cqw':'px');
+      return market?`<col style="width:${size}">`:`<col style="--compact:${size};--wide:${wide}cqw">`;
+    });
+    table.innerHTML=`<colgroup>${widths.join('')}</colgroup><thead><tr>${columns.map(([k])=>`<th><button data-key="${k}"></button></th>`).join('')}</tr></thead><tbody></tbody>`;
+    if(market)table.style.width='calc(100cqw + 1044px)';
   }
   columns.forEach(([k,label],i)=>{
     const th=table.tHead.rows[0].cells[i];
@@ -830,7 +861,13 @@ function renderTable(){
   }else{
     $('#directStatus').textContent=directState();
     $('#stamp').textContent='代销 '+(loadingQuota?'查询中':offStamp||'待查询');
-    if(!loadingQuota && offStamp)rows.forEach(loadDeviation);
+    const groups=qcat==='all'?Object.keys(trackingPaths):[qcat];
+    $('#trackingStatus span').textContent=groups.map(key=>{
+      const group=tracking[key];
+      return cats[key]+(group?'截至 '+group.end:group===null?'暂无可比数据':'计算中…');
+    }).join(' · ');
+    const detail=$('#trackingDetail');
+    if(detail&&$('#modal').open)detail.innerHTML=trackingDetail(detail.dataset.fund);
     const limits=rows.map(r=>r.limit).filter(v=>v>0);
     $('#qsummary').textContent=`代销有额度 ${limits.length} 只${limits.length?' · 最高 '+Math.max(...limits).toLocaleString('zh-CN')+' 元/日':''}。直销已核实 ${rows.filter(r=>valid(r.dir)).length} 只，点击基金名查看来源。直销栏“—”表示未核实；南方纳指 I、广发纳指 F 的代销栏“—”表示无代销额度。实际申购以销售渠道为准。`;
   }
@@ -889,6 +926,18 @@ async function fieldDetail(code){
     }
   }catch{host.textContent='未取得足够的同日行情与净值，可稍后再试。'}
 }
+function trackingDetail(code){
+  const {cat}=offList.find(f=>f.code===code);
+  const group=tracking[cat];
+  if(!group)return group===null?'暂无可对齐的全年净值、指数或汇率数据。':'正在对齐同类基金、指数和汇率…';
+  const stats=group.results[code];
+  const label=cat==='ndx'?'纳指100':'标普500';
+  return `<p>${group.start} 至 ${group.end}</p>
+    <p>基金收益　${pct(stats?.fundReturn)}　${label}（人民币）　${pct(group.indexReturn)}</p>
+    <p>跟踪偏差　${trackingChange(stats?.difference,' 个百分点')}　年化跟踪误差　${rate(stats?.error)}</p>
+    <p>${stats?'有效样本 '+stats.samples+' 组'+(stats.samples<200?'，少于 200 组，暂不计算年化跟踪误差。':''):'该份额缺少共同区间的完整净值数据。'}</p>
+    <p>偏差为基金收益率减去人民币价格指数收益率，正值跑赢，负值跑输。误差衡量收益差的波动。统一比较基准可能与基金合同基准不同。</p>`;
+}
 function quotaDetail(code){
   const r=quotaRow(offList.find(f=>f.code===code)),d=info[code],manual=legacyDirect[code];
   const provider=providerFor(code);
@@ -902,7 +951,8 @@ function quotaDetail(code){
     ${provider?`<p><a href="${link}" target="_blank" rel="noopener">${provider}官网</a> · ${provider==='广发基金'?'个人交易限额':'产品状态及限额'}</p>`:''}
     ${valid(r.dir)?`<p>采集时间　${esc(stamp)}（北京时间）</p><p>官网上限不代表个人剩余额度，申购状态以实际交易页面为准。</p>`:''}
     ${valid(manual?.amount)?`<p>本机历史手记　${manual.amount} 元（${esc(manual.date)}），未纳入表格。</p>`:''}</div>
-    <div class="box"><h3>代销额度　${esc(r.label)}${r.limit?' 元/日':''}</h3>${r.agencyUnavailable?'<p>该份额为直销产品，没有代销额度。</p>':'<p>天天基金申购状态　'+esc(r.status||'未获取')+'</p>'}<p>单位净值　${fixed(r.nav,4)}　${esc(d?.date)}</p><p>${r.partial?'管托费':'持有费率'}　${rate(r.fee)}　近一年　${pct(r['1N'])}</p></div>`);
+    <div class="box"><h3>代销额度　${esc(r.label)}${r.limit?' 元/日':''}</h3>${r.agencyUnavailable?'<p>该份额为直销产品，没有代销额度。</p>':'<p>天天基金申购状态　'+esc(r.status||'未获取')+'</p>'}<p>单位净值　${fixed(r.nav,4)}　${esc(d?.date)}</p><p>${r.partial?'管托费':'持有费率'}　${rate(r.fee)}</p></div>
+    <div class="box"><h3>近一年跟踪表现</h3><div id="trackingDetail" data-fund="${code}">${trackingDetail(code)}</div></div>`);
 }
 // 每个有效交易日等权。偶数个样本的中位数取中间两项的平均值。
 function premiumReferences(points){
@@ -961,7 +1011,7 @@ function series(path,key='series'){
         const rows=data[key].map(p=>[p.date,number(p.value??p.close)]).filter(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&v>0).sort((a,b)=>a[0].localeCompare(b[0]));
         if(rows.length<2)throw Error();
         return rows;
-      }).catch(e=>{marketData.delete(path);throw e});
+      }).catch(e=>{if(marketData.get(path)===promise)marketData.delete(path);throw e});
     marketData.set(path,promise);
   }
   return marketData.get(path);
