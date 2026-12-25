@@ -1431,12 +1431,14 @@ window.addEventListener('resize',()=>{
   resizeTimer=setTimeout(()=>{if(view==='mood')renderMood();else renderTable()},100);
 });
 function marketJumpTargets(sheet){
-  const cells=sheet.querySelector('thead tr')?.cells;
+  const table=sheet.querySelector('table');
+  const cells=table?.tHead?.rows[0]?.cells;
   const maxScroll=Math.max(0,sheet.scrollWidth-sheet.clientWidth);
-  const stickyW=cells?.[0]?.offsetWidth||0;
-  const nav=cells?.[6]?Math.min(maxScroll,Math.max(0,cells[6].offsetLeft-stickyW)):Math.round(maxScroll*.5);
-  const ret=cells?.[9]?Math.min(maxScroll,Math.max(0,cells[9].offsetLeft-stickyW)):maxScroll;
-  return {'0':0,nav,ret,maxScroll};
+  if(!cells||!table)return {'0':0,nav:Math.round(maxScroll*.5),ret:maxScroll,maxScroll};
+  const base=table.getBoundingClientRect().left;
+  const stickyW=cells[0]?.getBoundingClientRect().width||0;
+  const at=i=>cells[i]?Math.min(maxScroll,Math.max(0,Math.round(cells[i].getBoundingClientRect().left-base-stickyW))):maxScroll;
+  return {'0':0,nav:at(6),ret:at(9),maxScroll};
 }
 function syncMarketXbar(){
   const wrap=$('#marketWrap'),sheet=$('#market .sheet'),bar=$('#marketXbar');
