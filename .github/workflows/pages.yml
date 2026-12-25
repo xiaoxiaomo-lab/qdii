@@ -37,6 +37,7 @@ jobs:
           cp index.html tracking.js _site/
           cp data/direct.json _site/data/
           cp data/valuation.json _site/data/
+          cp data/factset.json _site/data/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

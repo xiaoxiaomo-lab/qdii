@@ -225,10 +225,65 @@ input[type=checkbox]{margin:0;accent-color:var(--blue)}
 .vix-mark{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px;transform:translateX(-50%);background:var(--ink);box-shadow:0 0 0 2px var(--paper),0 2px 5px rgba(17,24,39,.25)}
 .vix-foot{font-size:11px;color:var(--sub);line-height:1.5;padding:0 2px}
 .vix-tip{margin-top:8px;padding:7px 12px;border-radius:9px;text-align:center;font-size:11.5px;font-weight:500;color:var(--sub);border:1px solid var(--grid);background:var(--soft)}
-dialog{color:var(--ink);background:var(--paper);padding:16px;border:none;box-shadow:0 12px 48px #14213c24;border-radius:15px;width:min(96%,510px);max-height:90dvh}
+dialog{color:var(--ink);background:var(--paper);padding:16px;border:none;box-shadow:0 12px 48px #14213c24;border-radius:15px;width:min(96%,510px);max-height:90dvh;overflow:auto}
 dialog::backdrop{background:#11182770}dialog h2{font-size:16px}
 dialog .note{padding:6px 0}
 dialog .tools{margin:10px 0}
+.brief-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px}
+.brief-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.brief-title h2{font-size:15px;font-weight:750}
+.brief-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--edge);color:var(--blue);text-decoration:none;white-space:nowrap}
+.brief-link:hover{background:var(--tint);text-decoration:none}
+.brief-notice{background:var(--tint);border:1px solid var(--edge);color:var(--blue);border-radius:10px;padding:7px 11px;font-size:11.5px;line-height:1.5;margin:0 0 8px}
+.brief-scorecard{margin-top:8px;padding:8px 11px;border-radius:9px;background:var(--tint);border:1px solid var(--edge);font-size:11.5px;color:var(--ink);display:flex;flex-wrap:wrap;gap:4px 12px}
+.brief-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.brief-split .box{margin:0}
+.brief-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 8px;margin:6px 0 4px}
+.brief-big b{font-size:24px;font-weight:800;line-height:1.15;letter-spacing:-.4px}
+.brief-pill{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft)}
+.brief-pill.up{background:#fdecea;color:#c43832}
+:root[data-theme="dark"] .brief-pill.up{background:rgba(255,131,122,.16);color:#ff837a}
+.brief-pill.down{background:#e9f7ef;color:#12794f}
+:root[data-theme="dark"] .brief-pill.down{background:rgba(87,207,158,.16);color:#57cf9e}
+.brief-sub{font-size:11px;color:var(--sub);margin:2px 0 8px}
+.brief-kv{display:flex;flex-direction:column;gap:5px;margin-top:8px;font-size:11px;color:var(--sub)}
+.brief-kv-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.brief-kv-lbl{color:var(--sub);font-weight:600;margin-right:2px}
+.rating-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:2px;margin:8px 0 6px;background:var(--soft)}
+.rating-bar .rb-buy{background:#12794f}
+.rating-bar .rb-hold{background:#d8a33a}
+.rating-bar .rb-sell{background:#c43832}
+:root[data-theme="dark"] .rating-bar .rb-buy{background:#57cf9e}
+:root[data-theme="dark"] .rating-bar .rb-hold{background:#b98c35}
+:root[data-theme="dark"] .rating-bar .rb-sell{background:#ff837a}
+.rating-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--sub);margin-bottom:6px}
+.rating-legend span{display:inline-flex;align-items:center;gap:4px}
+.rating-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.rating-legend .lg-buy{background:#12794f}.rating-legend .lg-hold{background:#d8a33a}.rating-legend .lg-sell{background:#c43832}
+:root[data-theme="dark"] .rating-legend .lg-buy{background:#57cf9e}
+:root[data-theme="dark"] .rating-legend .lg-hold{background:#b98c35}
+:root[data-theme="dark"] .rating-legend .lg-sell{background:#ff837a}
+.brief-sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.brief-sec-h small{font-size:11px;color:var(--sub);font-weight:400}
+.est-table{width:100%;border-spacing:0;table-layout:fixed;text-align:left;white-space:normal}
+.est-table th,.est-table td{position:static;height:auto;padding:7px 8px;background:transparent;border-right:none;border-bottom:1px solid var(--grid);font-size:12px}
+.est-table th{font-size:11px;color:var(--sub);font-weight:600;border-bottom:1px solid var(--line);padding-top:4px;padding-bottom:6px}
+.est-table th:first-child,.est-table td:first-child{width:26%;border-right:none}
+.est-table tr.cy td{background:var(--soft);font-weight:700}
+.est-table tbody tr:last-child td{border-bottom:none}
+.est-cell{display:flex;align-items:center;gap:8px;min-width:0}
+.est-cell b{display:inline-block;width:50px;flex-shrink:0;font-weight:650;font-size:12px}
+.est-bar{flex:1;height:6px;border-radius:999px;background:var(--grid);overflow:hidden;min-width:24px}
+.est-bar i{display:block;height:100%;border-radius:999px;background:var(--blue)}
+.est-bar.neg i{background:var(--green)}
+.est-bar.rev i{background:var(--gold)}
+.brief-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.brief-list li{margin:0;padding:7px 10px;border-radius:9px;background:var(--soft);border:1px solid var(--grid);font-size:12px;line-height:1.55;color:var(--ink)}
+.brief-topic{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:var(--soft);border:1px solid var(--grid);margin-top:6px}
+.brief-topic-tag{flex-shrink:0;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--tint);color:var(--blue);margin-top:2px}
+.brief-topic-text{flex:1;min-width:0;font-size:12px;line-height:1.45;color:var(--ink)}
+.brief-topic a{flex-shrink:0;font-size:11px;white-space:nowrap;align-self:center}
+@media(max-width:600px){.brief-split{grid-template-columns:1fr}}
 .close{font-size:21px;color:var(--sub);padding:0 5px}
 .primary{width:100%;background:#3c68d9;color:white;font-weight:600;border:none;font-size:14px;padding:10px;margin-top:12px}
 .danger{color:var(--red)}
@@ -308,7 +363,7 @@ dialog .tools{margin:10px 0}
     </div>
     <nav class="tabs" id="pages" aria-label="主要功能">
       <button data-view="market">场内溢价</button><button data-view="quota">场外额度</button>
-      <button data-view="mood">市场情绪</button><button data-view="guide">数据说明</button>
+      <button data-view="mood">市场情绪</button><button data-view="brief">FactSet 周报</button>
     </nav>
   </div>
 </header>
@@ -353,25 +408,8 @@ dialog .tools{margin:10px 0}
     <div id="chart"></div>
     <div class="note">指数日线与 VIX 历史来自 <a href="https://historyofmarket.com/" target="_blank" rel="noopener">History of Market</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。QQQ 市盈率（含 Forward PE）取自 Invesco 官网；VOO 市盈率取自 Vanguard 官网，标普 500 远期 12 个月 Forward PE 取自 FactSet 每周 Earnings Insight 报告；DIA 市盈率与 Forward PE 取自 State Street 官网。历史 PE 曲线与分位分别采用蛋卷基金近 10 年指数口径（纳指、标普）与 WorldPERatio（DIA/道指口径）。</div>
   </section>
-  <section id="guide" class="panel" hidden>
-    <article class="box"><h2>场内溢价怎么算？</h2>
-      <p>IOPV 溢价率 =（现价 ÷ 基金份额参考净值 − 1）× 100%。缺少 IOPV 的基金使用已披露单位净值，表中另作标注。点击基金名可查看计算依据与历史溢价。</p>
-      <p>盘中估算溢价率 =（现价 ÷ 估算净值 − 1）× 100%。美股 ETF 的估算净值为 IOPV ×（1 + 期货变动率）。纳指和纳指科技用 NQ，标普用 ES，道指用 YM，美国50 用 70% ES 和 30% NQ。期货变动率按当日分时首末价格估算，可能偏离实际跟踪指数。</p>
-      <p>缺少 IOPV 的纳指100、标普500基金以披露净值为起点，按净值日至最新美股日线的指数变化、中国货币网净值日到最新公布日的美元兑人民币中间价变化和期货变动推算。指数已覆盖的时段不重复修正，跨日缺少纽约收盘报价时用下一交易日的期货参考价近似。缺少必要数据时显示“—”。估算未考虑仓位、分红、费用和精确的换汇时点。</p>
-    </article>
-    <article class="box"><h2>数据来源和更新频率</h2>
-      <ul>
-        <li>腾讯行情提供场内报价、IOPV、成交额、美股指数和历史日线。新浪财经提供股指期货分时。页面可见时，沪深交易时段每 5 秒查询，其他时间约每分钟查询。点击顶部状态可手动刷新。</li>
-        <li>东方财富天天基金提供场外申购状态、单日上限、净值、费率与阶段收益。场内费率为管理费和托管费之和，场外另计销售服务费。区间收益采用基金净值口径，十年数据缺失时按净值历史补算，分红或拆分日使用披露的日增长率。</li>
-        <li>代销限额单位为人民币元。直销栏按份额展示南方官网的限额说明和广发官网的个人申购上限，计划每天北京时间 08:23、13:23 采集。点击基金名查看官网来源。未覆盖或数据过期时显示“—”，不代表不限购。限额不是账户剩余额度，开放状态及实际申购以销售渠道为准。</li>
-        <li>场外近1年收益按复权净值计算。同类基金统一起止日期，基准为纳指100或标普500美元价格指数乘当日美元兑人民币汇率，不含指数分红再投资，可能与基金合同基准不同。点击基金名查看实际区间和基准收益。</li>
-        <li>跟踪偏差为近1年基金收益率减去人民币指数收益率，正值表示跑赢，负值表示跑输。年化跟踪误差衡量收益差的波动，按同期相邻匹配日的收益差计算样本标准差，再乘以 √242。少于 200 组不展示误差。即使持续跑输，误差也可能很小。</li>
-        <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；DIA 市盈率与 Forward PE 采集自 State Street 官网；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，道琼斯十年历史市盈率与分位采集自 WorldPERatio（DIA/道指口径），各口径分别标注且未混拼。</li>
-      </ul>
-    </article>
-    <article class="box"><h2>隐私</h2><p>监控列表和主题保存在当前浏览器。外部数据可能延迟或中断，本页仅供参考。</p></article>
-  </section>
-  <footer>QDII 溢价监控 · 数据仅供参考</footer>
+  <section id="brief" class="panel" hidden><div id="briefBody"></div></section>
+  <footer>QDII 溢价监控 · 数据仅供参考 · <button type="button" class="link" id="openGuide">数据说明</button></footer>
 </main>
 <dialog id="modal" aria-labelledby="title"><div class="line"><h2 id="title"></h2><button class="plain close" aria-label="关闭">×</button></div><div id="body"></div></dialog>
 <div id="notice" role="status" hidden></div>
@@ -656,7 +694,7 @@ function syncSessionDate(){
   if(sessionDate===today())return;
   sessionDate=today();
   for(const group of [fees,returns])for(const code of Object.keys(group))delete group[code];
-  tracking={};marketData.clear();lastFacts.clear();lastVx=null;valuationPromise=null;offStamp='';
+  tracking={};marketData.clear();lastFacts.clear();lastVx=null;valuationPromise=null;factsetPromise=null;offStamp='';
   loadFacts(watch);
 }
 async function loadQuota(force=false){
@@ -942,6 +980,7 @@ function showPage(next){
   }else if(view==='quota'){
     pressed('#qcats button','cat',qcat);renderTable();loadQuota();
   }else if(view==='mood')renderMood();
+  else if(view==='brief')renderBrief();
 }
 function openDialog(title,html){
   $('#title').textContent=title;
@@ -1392,10 +1431,142 @@ $('#theme').onclick=()=>{
   if(themeDragged){themeDragged=false;return}
   setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 };
+const guideHtml=`<article class="box"><h2>场内溢价怎么算？</h2>
+  <p>IOPV 溢价率 =（现价 ÷ 基金份额参考净值 − 1）× 100%。缺少 IOPV 的基金使用已披露单位净值，表中另作标注。点击基金名可查看计算依据与历史溢价。</p>
+  <p>盘中估算溢价率 =（现价 ÷ 估算净值 − 1）× 100%。美股 ETF 的估算净值为 IOPV ×（1 + 期货变动率）。纳指和纳指科技用 NQ，标普用 ES，道指用 YM，美国50 用 70% ES 和 30% NQ。期货变动率按当日分时首末价格估算，可能偏离实际跟踪指数。</p>
+  <p>缺少 IOPV 的纳指100、标普500基金以披露净值为起点，按净值日至最新美股日线的指数变化、中国货币网净值日到最新公布日的美元兑人民币中间价变化和期货变动推算。指数已覆盖的时段不重复修正，跨日缺少纽约收盘报价时用下一交易日的期货参考价近似。缺少必要数据时显示“—”。估算未考虑仓位、分红、费用和精确的换汇时点。</p>
+</article>
+<article class="box"><h2>数据来源和更新频率</h2>
+  <ul>
+    <li>腾讯行情提供场内报价、IOPV、成交额、美股指数和历史日线。新浪财经提供股指期货分时。页面可见时，沪深交易时段每 5 秒查询，其他时间约每分钟查询。点击顶部状态可手动刷新。</li>
+    <li>东方财富天天基金提供场外申购状态、单日上限、净值、费率与阶段收益。场内费率为管理费和托管费之和，场外另计销售服务费。区间收益采用基金净值口径，十年数据缺失时按净值历史补算，分红或拆分日使用披露的日增长率。</li>
+    <li>代销限额单位为人民币元。直销栏按份额展示南方官网的限额说明和广发官网的个人申购上限，计划每天北京时间 08:23、13:23 采集。点击基金名查看官网来源。未覆盖或数据过期时显示“—”，不代表不限购。限额不是账户剩余额度，开放状态及实际申购以销售渠道为准。</li>
+    <li>场外近1年收益按复权净值计算。同类基金统一起止日期，基准为纳指100或标普500美元价格指数乘当日美元兑人民币汇率，不含指数分红再投资，可能与基金合同基准不同。点击基金名查看实际区间和基准收益。</li>
+    <li>跟踪偏差为近1年基金收益率减去人民币指数收益率，正值表示跑赢，负值表示跑输。年化跟踪误差衡量收益差的波动，按同期相邻匹配日的收益差计算样本标准差，再乘以 √242。少于 200 组不展示误差。即使持续跑输，误差也可能很小。</li>
+    <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；DIA 市盈率与 Forward PE 采集自 State Street 官网；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，道琼斯十年历史市盈率与分位采集自 WorldPERatio（DIA/道指口径），各口径分别标注且未混拼。</li>
+    <li><strong>FactSet 周报</strong>：自动解析每周五发布的 FactSet 官方 Earnings Insight PDF，生成静态快照 <code>data/factset.json</code>，汇总标普 500 盈利/营收增速、净利润率、业绩指引、远期与滚动 P/E、目标价、评级分布、未来预期与本周专题。</li>
+  </ul>
+</article>
+<article class="box"><h2>隐私</h2><p>监控列表和主题保存在当前浏览器。外部数据可能延迟或中断，本页仅供参考。</p></article>`;
+const sectorZh={
+  'Information Technology':'信息技术','Communication Services':'通信服务','Consumer Discretionary':'可选消费',
+  'Consumer Staples':'必选消费','Health Care':'医疗保健','Real Estate':'房地产',
+  'Financials':'金融','Industrials':'工业','Materials':'原材料','Utilities':'公用事业','Energy':'能源'
+};
+const zhSector=name=>sectorZh[name]||name;
+const safeUrl=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
+let factsetPromise=null,briefToken=0;
+function loadFactset(force=false){
+  if(force||!factsetPromise){
+    factsetPromise=fetch('./data/factset.json',{cache:'no-store',signal:AbortSignal.timeout(9000)})
+      .then(r=>{if(!r.ok)throw Error();return r.json()})
+      .then(data=>{
+        if(!data||typeof data!=='object'||!data.reportDate||!data.valuation)throw Error();
+        data.url=safeUrl(data.url);
+        data.pdfUrl=safeUrl(data.pdfUrl);
+        return data;
+      }).catch(()=>{factsetPromise=null;return null});
+  }
+  return factsetPromise;
+}
+function formatBriefNotice(raw){
+  if(!raw)return '';
+  const m=raw.match(/will not be published on ([^.]+)\.\s*The next edition[^.]*?on ([^.]+)\./i);
+  if(m){
+    const mo={january:'1',february:'2',march:'3',april:'4',may:'5',june:'6',july:'7',august:'8',september:'9',october:'10',november:'11',december:'12'};
+    const tr=s=>s.replace(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})/gi,(_,n,d)=>`${mo[n.toLowerCase()]}月${d}日`)
+      .replace(/,\s*/g,'、').replace(/\s+and\s+/gi,'、');
+    return `休刊提示：${tr(m[1])}暂停发布，下期将于 ${tr(m[2])} 发布。`;
+  }
+  return raw;
+}
+function renderSectorChips(list,label,fmt){
+  if(!Array.isArray(list)||!list.length)return '';
+  return `<div class="brief-kv-row"><span class="brief-kv-lbl">${esc(label)}</span>${list.map(s=>`<span class="val-chip">${esc(zhSector(s.name))} ${esc(fmt(s.value))}</span>`).join('')}</div>`;
+}
+async function renderBrief(){
+  const id=++briefToken,host=$('#briefBody');
+  host.innerHTML='<div class="empty">正在加载 FactSet 周报简报…</div>';
+  const d=await loadFactset();
+  if(id!==briefToken||view!=='brief')return;
+  if(!d){
+    host.innerHTML='<div class="empty">未能加载 FactSet 周报简报。 <button type="button" class="link" id="retryBrief">重新加载</button></div>';
+    $('#retryBrief').onclick=()=>{factsetPromise=null;renderBrief()};
+    return;
+  }
+  const m=d.metrics||{},val=d.valuation||{},eg=m.earningsGrowth,rg=m.revenueGrowth,mg=m.netProfitMargin,gd=m.guidance,sc=m.scorecard;
+  const q=esc(d.quarter||'当季');
+  const linkUrl=safeUrl(d.pdfUrl||d.url);
+  const basisMap={estimated:'预期',blended:'混合',actual:'实际'};
+  const basisLabel=b=>b?basisMap[b]||'':'';
+  const chips=[];
+  if(valid(val.trailingPe))chips.push(`TTM PE ${fixed(val.trailingPe,1)}${valid(val.trailingAvg5y)&&valid(val.trailingAvg10y)?`（5年 ${fixed(val.trailingAvg5y,1)} / 10年 ${fixed(val.trailingAvg10y,1)}）`:''}`);
+  if(valid(val.forwardPrevQuarterEnd))chips.push(`上季末 Forward PE ${fixed(val.forwardPrevQuarterEnd,1)}`);
+  if(gd&&valid(gd.positive)&&valid(gd.negative))chips.push(`业绩指引 正面 ${gd.positive} / 负面 ${gd.negative}${valid(gd.positivePct)?`（正面占比 ${fixed(gd.positivePct,0)}%）`:''}`);
+  if(eg&&valid(eg.startOfQuarter))chips.push(`季初盈利预期 ${percent(eg.startOfQuarter)} → ${percent(eg.value)}`);
+  if(rg&&valid(rg.startOfQuarter))chips.push(`季初营收预期 ${percent(rg.startOfQuarter)} → ${percent(rg.value)}`);
+  if(valid(d.reportingNextWeek))chips.push(`下周披露财报 ${d.reportingNextWeek} 家`);
+  const noticeHtml=d.notice?`<div class="brief-notice" title="${esc(d.notice)}">${esc(formatBriefNotice(d.notice))}</div>`:'';
+  const scoreHtml=sc?`<div class="brief-scorecard"><b>${esc(sc.quarter)} 财报季进度</b><span>已披露 ${sc.reportedPct}%</span><span>EPS 超预期 ${sc.epsBeatPct}%</span><span>营收超预期 ${sc.revBeatPct}%</span>${valid(sc.epsSurprisePct)?`<span>平均惊喜 ${pct(sc.epsSurprisePct)}</span>`:''}</div>`:'';
+  const t=d.targets,r=d.ratings;
+  const targetCard=t?`<div class="box"><h3>12 个月目标价</h3>
+    <div class="brief-big"><b>${t.targetPrice.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><span class="brief-pill ${tone(t.upsidePct)}">${percent(t.upsidePct)}</span></div>
+    <div class="brief-sub">相对收盘 ${t.closingPrice.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}（自下而上汇总）</div>
+    <div class="brief-kv">${renderSectorChips(t.topUpsideSectors,'空间居前',v=>percent(v))}${renderSectorChips(t.bottomUpsideSectors,'空间居后',v=>percent(v))}</div></div>`:'';
+  const ratingCard=r?`<div class="box"><h3>分析师评级分布</h3>
+    <div class="brief-sub">共 ${r.total.toLocaleString('en-US')} 条评级${valid(r.buyAvg5y)?` · 买入 5 年均值 ${fixed(r.buyAvg5y,1)}%`:''}</div>
+    <div class="rating-bar" role="img" aria-label="买入 ${r.buyPct}% 持有 ${r.holdPct}% 卖出 ${r.sellPct}%">
+      <div class="rb-buy" style="width:${r.buyPct}%"></div><div class="rb-hold" style="width:${r.holdPct}%"></div><div class="rb-sell" style="width:${r.sellPct}%"></div>
+    </div>
+    <div class="rating-legend"><span><i class="lg-buy"></i>买入 ${fixed(r.buyPct,1)}%</span><span><i class="lg-hold"></i>持有 ${fixed(r.holdPct,1)}%</span><span><i class="lg-sell"></i>卖出 ${fixed(r.sellPct,1)}%</span></div>
+    <div class="brief-kv">${renderSectorChips(r.topBuySectors?.slice(0,3),'看多居前',v=>fixed(v,0)+'%')}${renderSectorChips(r.bottomBuySectors?.slice(0,2),'看多居后',v=>fixed(v,0)+'%')}</div></div>`:'';
+  const splitHtml=targetCard||ratingCard?`<div class="brief-split">${targetCard}${ratingCard}</div>`:'';
+  const ests=Array.isArray(d.forwardEstimates)?d.forwardEstimates:[];
+  let estHtml='';
+  if(ests.length){
+    const maxE=Math.max(10,...ests.map(x=>Math.abs(x.earnings||0)));
+    const maxR=Math.max(10,...ests.map(x=>Math.abs(x.revenue||0)));
+    const barCell=(v,max,rev)=>{
+      const pctW=valid(v)?Math.min(100,Math.round(Math.abs(v)/max*100)):0;
+      const cls=v<0?'est-bar neg':rev?'est-bar rev':'est-bar';
+      return `<div class="est-cell"><b class="${tone(v)}">${percent(v)}</b><div class="${cls}"><i style="width:${pctW}%"></i></div></div>`;
+    };
+    estHtml=`<div class="box"><div class="brief-sec-h"><h3>未来季度与年度增速预期</h3><small>同比增速（%）</small></div>
+      <table class="est-table" aria-label="标普500未来盈利与营收增速预期">
+        <thead><tr><th>周期</th><th>盈利增速</th><th>营收增速</th></tr></thead>
+        <tbody>${ests.map(x=>`<tr class="${/^CY/i.test(x.period)?'cy':''}"><td>${esc(x.period.replace(/^CY\s+/i,'全年 '))}</td><td>${barCell(x.earnings,maxE,false)}</td><td>${barCell(x.revenue,maxR,true)}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+  const sec=d.sectors||{},bullets=[];
+  if(sec.earningsGrowthLeaders?.length)bullets.push(`<b>盈利增速领跑：</b>${sec.earningsGrowthLeaders.map(zhSector).map(esc).join('、')}${sec.earningsDeclineSectors?.length?`；唯一预期下滑板块：${sec.earningsDeclineSectors.map(zhSector).map(esc).join('、')}`:''}。`);
+  if(sec.revenueGrowthLeaders?.length)bullets.push(`<b>营收增速领跑：</b>${sec.revenueGrowthLeaders.map(zhSector).map(esc).join('、')}。`);
+  if(valid(sec.epsRevisionUpCount))bullets.push(`<b>季内盈利上修：</b>${sec.epsRevisionUpCount} 个板块的 EPS 预期较季初上调。`);
+  if(val.highestPeSectors?.length||val.lowestPeSectors?.length){
+    const hi=(val.highestPeSectors||[]).map(s=>`${esc(zhSector(s.name))} ${fixed(s.value,1)}`).join('、');
+    const lo=(val.lowestPeSectors||[]).map(s=>`${esc(zhSector(s.name))} ${fixed(s.value,1)}`).join('、');
+    bullets.push(`<b>前瞻 PE 极值：</b>${hi?`最高 ${hi}`:''}${hi&&lo?'；':''}${lo?`最低 ${lo}`:''}。`);
+  }
+  const topics=Array.isArray(d.topics)?d.topics:[];
+  const topicsHtml=topics.map(tp=>`<div class="brief-topic"><span class="brief-topic-tag">专题 ${tp.index}</span><div class="brief-topic-text">${esc(tp.title)}</div>${linkUrl?`<a href="${esc(linkUrl)}" target="_blank" rel="noopener">原文 ↗</a>`:''}</div>`).join('');
+  const insHtml=bullets.length||topicsHtml?`<div class="box"><div class="brief-sec-h"><h3>板块强弱与本周专题</h3><small>${topics.length?'含 Topic of the Week':'板块摘要'}</small></div>${bullets.length?`<ul class="brief-list">${bullets.map(b=>`<li>${b}</li>`).join('')}</ul>`:''}${topicsHtml}</div>`:'';
+  const asOf=d.asOf?d.asOf.slice(0,16).replace('T',' ')+'（北京）':'';
+  host.innerHTML=`<div class="brief-head"><div class="brief-title"><h2>标普 500 盈利周报</h2><span class="val-date">${esc(d.reportDate)} 期</span></div>${linkUrl?`<a class="brief-link" href="${esc(linkUrl)}" target="_blank" rel="noopener">PDF 原文 ↗</a>`:''}</div>
+    ${noticeHtml}
+    <div class="box val-card"><div class="metrics val-grid">
+      <div class="val-item"><span>${q} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${percent(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${q} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${percent(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${q} 净利润率</span><b>${mg&&valid(mg.value)?fixed(mg.value,1)+'%':'—'}</b><small>${mg&&valid(mg.yearAgo)?`去年 ${fixed(mg.yearAgo,1)}% · 5年 ${fixed(mg.avg5y,1)}%`:'—'}</small></div>
+      <div class="val-item hi"><span>Forward 12M PE</span><b>${valid(val.forwardPe)?fixed(val.forwardPe,1)+'x':'—'}</b><small>${valid(val.forwardAvg5y)?`5年 ${fixed(val.forwardAvg5y,1)} · 10年 ${fixed(val.forwardAvg10y,1)}`:'—'}</small></div>
+    </div>${scoreHtml}${chips.length?`<div class="val-sub">${chips.map(c=>`<span class="val-chip">${esc(c)}</span>`).join('')}</div>`:''}</div>
+    ${splitHtml}${estHtml}${insHtml}
+    <div class="note">数据自动提取自 <a href="${esc(safeUrl(d.url)||'https://advantage.factset.com/earningsinsight')}" target="_blank" rel="noopener">FactSet Earnings Insight</a> 官方周报（${esc(d.reportDate)} 期）${asOf?' · 快照更新于 '+esc(asOf):''}。本周专题标题保留原文，点击“PDF 原文”可查看完整图表。</div>`;
+}
+$('#openGuide').onclick=()=>openDialog('数据说明',guideHtml);
 $('#refresh').onclick=()=>{
   refresh();
   if(view==='quota'){lastFacts.clear();loadQuota(true)}
   if(view==='mood'){marketData.clear();lastVx=null;valuationPromise=null;renderMood()}
+  if(view==='brief'){factsetPromise=null;renderBrief()}
   if(view==='market'){lastFacts.clear();loadFacts(watch)}
 };
 $('#search').oninput=()=>{renderTable();$('#market .sheet').scrollTo(0,0)};

@@ -43,7 +43,7 @@
 
 - [南方基金产品状态及限额](https://www.nffund.com/new/transaction-guide/product-status-and-limits.html)使用空参数 POST 请求 /nfwebApi/customer/subscriptionAndRedemptionStatus。只接受当日返回、份额代码与类别一致、生效日已到的明确人民币限额或暂停状态。覆盖 016452、016453、021000。
 - [广发基金个人限额](https://www.gffunds.com.cn/api/v1/funds/fund-person-limit.shtml?fundcode=021778)按代码查询，核对 CUSTTYPE 和 FUNDCODE 后读取 MAX_ALLOT_BALA。覆盖 270042、006479、021778。该字段表示个人申购上限，无法单独证明当日开放或账户余额。
-- 只发布 `index.html`、`tracking.js`、`data/direct.json` 与 `data/valuation.json`，脚本不写回仓库，线上数据以 [Pages 快照](https://xiaoxiaomo-lab.github.io/qdii/data/direct.json)为准。若某份额无法核实则留空，全部失败时中止部署。非北京时间当日快照不作为今日数据展示。点击页面刷新只重读最新已发布的直销文件。
+- 只发布 `index.html`、`tracking.js`、`data/direct.json`、`data/valuation.json` 与 `data/factset.json`，脚本不写回仓库，线上数据以 [Pages 快照](https://xiaoxiaomo-lab.github.io/qdii/data/direct.json)为准。若某份额无法核实则留空，全部失败时中止部署。非北京时间当日快照不作为今日数据展示。点击页面刷新只重读最新已发布的直销文件。
 - 本地运行 `python3 scripts/limits.py` 与 `python3 scripts/valuation.py` 更新快照，运行 `python3 -m unittest discover -s scripts` 测试解析规则，运行 `node --test scripts/test_tracking.js` 测试跟踪指标。在项目根目录使用 `python3 -m http.server 8096 --bind 127.0.0.1` 预览。直接双击 HTML 时浏览器可能禁止读取本地 JSON。
 
 ## GitHub Pages 的估值快照（QQQ / VOO / DIA 与指数 PE）
@@ -52,7 +52,8 @@
 - **QQQ（Invesco 官方）**：请求 `https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/46090E103?idType=cusip&productType=ETF&variationType=fundCharacteristics&expand=nav`，校验 `cusip == "46090E103"` 后读取 `priceToEarningsRatio`、`forwardPriceToEarningsRatio`、`priceToBookRatio` 与 `effectiveDate`（月末更新）。
 - **VOO（Vanguard 官方）**：优先解析 [Vanguard Advisors VOO](https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf) 页面内嵌的 `window.__PORTFOLIO_STATISTICS__` 与 `window.__FUNDAMENTALS_DATA__`（提取 `effectiveDate`、`peRatio`、`pbRatio`）；失败时回退解析 [Vanguard Investor VOO](https://investor.vanguard.com/investment-products/etfs/profile/voo) 中的 `priceEarningsRatio` 与 `priceEarningsRatioDate`（月末更新）。
 - **标普 500 Forward PE（FactSet 官方周报）**：由于 Vanguard 官网未披露 VOO Forward PE，独立抓取 [FactSet Earnings Insight](https://advantage.factset.com/earningsinsight)（重定向至最新周五 `EarningsInsight_MMDDYY.pdf`），用 Python 标准库 `zlib` 解析首页文本流，提取报告日期、S&P 500 远期 12 个月 P/E 及 5 年 / 10 年均值（每周五更新）。
+- **FactSet 周报简报（`scripts/factset.py` → `data/factset.json`）**：复用同一次下载的 FactSet Earnings Insight PDF，纯标准库提取当期核心增速（盈利/营收/净利润率与 5 年/10 年均值、季初预期）、财报季成绩单（如有）、业绩指引正负家数、远期与滚动 P/E 及高低估值板块、12 个月自下而上目标价与隐含空间、分析师买入/持有/卖出评级分布、未来季度与年度（`Q4`–`CY`）盈利营收预期、板块强弱与本周专题（`Topic of the Week`）。供页面 `FactSet 周报` 标签读取，解析失败时打印 `::warning::` 并保留旧快照，不影响主站及 Forward PE 发布。
 - **DIA（State Street 官方）**：抓取 [State Street SPDR DIA](https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-dow-jones-industrial-average-etf-trust-dia) 产品页 `Fund Characteristics` 与 `Index Characteristics` 表格，校验基金名称后提取 `Price/Earnings`、`Price/Earnings Ratio FY1`、`Price/Book Ratio` 与 `as of` 日期（日度更新）。
 - **近 10 年历史 PE（纳指 / 标普 / 道指）**：纳指与标普请求蛋卷基金 `pe_history/NDX?day=all` 与 `pe_history/SP500?day=all`，将毫秒时间戳按北京时间（`UTC+8`）转为 `YYYY-MM-DD`、去重并升序排列（需至少 50 条有效样本）；道指解析 [WorldPERatio Dow Jones](https://worldperatio.com/index/dow-jones/) 页面内嵌月频 `detailPE_data` 序列（按页内 `calculated on` 对齐末期日期并保留近 10 年完整月频样本，需至少 60 条有效样本）。
-- **容错降级**：任意单个接口失败时打印 `::warning::` 并保留仓库已有 `data/valuation.json` 对应旧值，不会阻断主站与直销限额发布。
+- **容错降级**：任意单个接口失败时打印 `::warning::` 并保留仓库已有 `data/valuation.json` / `data/factset.json` 对应旧值，不会阻断主站与直销限额发布。
 

@@ -10,6 +10,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+try:
+    from factset import factset_weekly_brief
+except ImportError:  # pragma: no cover
+    from scripts.factset import factset_weekly_brief
+
 ROOT = Path(__file__).resolve().parents[1]
 CN = timezone(timedelta(hours=8))
 
@@ -423,7 +428,7 @@ def _fetch_voo():
         return vanguard_voo_investor(download_text(VANGUARD_VOO_INVESTOR))
 
 
-def collect(previous=None):
+def collect(previous=None, *, factset_out=None):
     prev_etf = previous.get("etf") if isinstance(previous, dict) and isinstance(previous.get("etf"), dict) else {}
     prev_hist = previous.get("history") if isinstance(previous, dict) and isinstance(previous.get("history"), dict) else {}
 
@@ -460,6 +465,11 @@ def collect(previous=None):
             sp_entry = {"ticker": "VOO", "source": "Vanguard", "url": VANGUARD_VOO_ADVISORS}
         sp_entry["forward"] = fwd_sp
         etf["sp"] = sp_entry
+        if isinstance(factset_out, dict):
+            try:
+                factset_out["brief"] = factset_weekly_brief(pdf_bytes, final_url)
+            except (ValueError, KeyError, TypeError, AttributeError, zlib.error) as brief_exc:
+                print(f"::warning::FactSet weekly brief: {brief_exc}", file=sys.stderr)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, zlib.error) as exc:
         print(f"::warning::FactSet S&P 500 Forward PE: {exc}", file=sys.stderr)
         prev_fwd = (prev_etf.get("sp") or {}).get("forward")
@@ -474,6 +484,7 @@ def collect(previous=None):
 
 def main():
     output = ROOT / "data" / "valuation.json"
+    factset_output = ROOT / "data" / "factset.json"
     previous = None
     if output.exists():
         try:
@@ -483,7 +494,23 @@ def main():
         except (OSError, ValueError):
             previous = None
 
-    payload, fresh_count = collect(previous)
+    factset_out = {}
+    payload, fresh_count = collect(previous, factset_out=factset_out)
+    now_iso = datetime.now(CN).isoformat(timespec="seconds")
+
+    if factset_out.get("brief"):
+        factset_snapshot = {"asOf": now_iso, **factset_out["brief"]}
+        factset_output.parent.mkdir(exist_ok=True)
+        ftmp = factset_output.with_suffix(".tmp")
+        ftmp.write_text(
+            json.dumps(factset_snapshot, ensure_ascii=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
+        ftmp.replace(factset_output)
+        print(f"Updated {factset_output}: reportDate={factset_snapshot['reportDate']}")
+    elif factset_output.exists():
+        print("::warning::No fresh FactSet brief; keeping previous snapshot.", file=sys.stderr)
+
     if fresh_count == 0:
         if previous:
             print("::warning::No fresh valuation data; keeping previous snapshot.", file=sys.stderr)
@@ -491,7 +518,7 @@ def main():
         raise SystemExit("No valuation data available.")
 
     snapshot = {
-        "asOf": datetime.now(CN).isoformat(timespec="seconds"),
+        "asOf": now_iso,
         **payload,
     }
     output.parent.mkdir(exist_ok=True)
