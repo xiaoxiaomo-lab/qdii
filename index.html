@@ -145,7 +145,7 @@ label{cursor:pointer;display:inline-flex;gap:4px;align-items:center}
 input[type=checkbox]{margin:0;accent-color:var(--blue)}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .metrics>div>span:first-child{color:var(--sub);font-size:11px}
-.val-item>.up,.val-item>.down,.val-item>.na{font-size:11.5px;font-weight:650;margin-top:2px}
+.val-item>span.up,.val-item>span.down,.val-item>span.na{font-size:11.5px;font-weight:650;margin-top:2px}
 .metrics b{display:block;font-size:16px;line-height:1.5;font-weight:750}
 .metrics small{display:block;font-size:10.5px;color:var(--sub);margin-top:1px}
 .val-date{font-size:11px;color:var(--sub);background:var(--soft);border:1px solid var(--grid);padding:2px 9px;border-radius:999px;white-space:nowrap}
@@ -272,7 +272,7 @@ dialog .tools{margin:10px 0}
 .est-table tr.cy td{background:var(--soft);font-weight:700}
 .est-table tbody tr:last-child td{border-bottom:none}
 .est-cell{display:flex;align-items:center;gap:8px;min-width:0}
-.est-cell b{display:inline-block;width:50px;flex-shrink:0;font-weight:650;font-size:12px}
+.est-cell b{display:inline-block;width:54px;flex-shrink:0;font-weight:650;font-size:12px;white-space:nowrap}
 .est-bar{flex:1;height:6px;border-radius:999px;background:var(--grid);overflow:hidden;min-width:24px}
 .est-bar i{display:block;height:100%;border-radius:999px;background:var(--blue)}
 .est-bar.neg i{background:var(--green)}
@@ -1499,20 +1499,21 @@ async function renderBrief(){
   const linkUrl=safeUrl(d.pdfUrl||d.url);
   const basisMap={estimated:'预期',blended:'混合',actual:'实际'};
   const basisLabel=b=>b?basisMap[b]||'':'';
+  const pct1=v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—';
   const chips=[];
   if(valid(val.trailingPe))chips.push(`TTM PE ${fixed(val.trailingPe,1)}${valid(val.trailingAvg5y)&&valid(val.trailingAvg10y)?`（5年 ${fixed(val.trailingAvg5y,1)} / 10年 ${fixed(val.trailingAvg10y,1)}）`:''}`);
   if(valid(val.forwardPrevQuarterEnd))chips.push(`上季末 Forward PE ${fixed(val.forwardPrevQuarterEnd,1)}`);
   if(gd&&valid(gd.positive)&&valid(gd.negative))chips.push(`业绩指引 正面 ${gd.positive} / 负面 ${gd.negative}${valid(gd.positivePct)?`（正面占比 ${fixed(gd.positivePct,0)}%）`:''}`);
-  if(eg&&valid(eg.startOfQuarter))chips.push(`季初盈利预期 ${percent(eg.startOfQuarter)} → ${percent(eg.value)}`);
-  if(rg&&valid(rg.startOfQuarter))chips.push(`季初营收预期 ${percent(rg.startOfQuarter)} → ${percent(rg.value)}`);
+  if(eg&&valid(eg.startOfQuarter))chips.push(`季初盈利预期 ${pct1(eg.startOfQuarter)} → ${pct1(eg.value)}`);
+  if(rg&&valid(rg.startOfQuarter))chips.push(`季初营收预期 ${pct1(rg.startOfQuarter)} → ${pct1(rg.value)}`);
   if(valid(d.reportingNextWeek))chips.push(`下周披露财报 ${d.reportingNextWeek} 家`);
   const noticeHtml=d.notice?`<div class="brief-notice" title="${esc(d.notice)}">${esc(formatBriefNotice(d.notice))}</div>`:'';
-  const scoreHtml=sc?`<div class="brief-scorecard"><b>${esc(sc.quarter)} 财报季进度</b><span>已披露 ${sc.reportedPct}%</span><span>EPS 超预期 ${sc.epsBeatPct}%</span><span>营收超预期 ${sc.revBeatPct}%</span>${valid(sc.epsSurprisePct)?`<span>平均惊喜 ${pct(sc.epsSurprisePct)}</span>`:''}</div>`:'';
+  const scoreHtml=sc?`<div class="brief-scorecard"><b>${esc(sc.quarter)} 财报季进度</b><span>已披露 ${sc.reportedPct}%</span><span>EPS 超预期 ${sc.epsBeatPct}%</span><span>营收超预期 ${sc.revBeatPct}%</span>${valid(sc.epsSurprisePct)?`<span>平均惊喜 <span class="${tone(sc.epsSurprisePct)}">${pct1(sc.epsSurprisePct)}</span></span>`:''}</div>`:'';
   const t=d.targets,r=d.ratings;
   const targetCard=t?`<div class="box"><h3>12 个月目标价</h3>
-    <div class="brief-big"><b>${t.targetPrice.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><span class="brief-pill ${tone(t.upsidePct)}">${percent(t.upsidePct)}</span></div>
+    <div class="brief-big"><b>${t.targetPrice.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><span class="brief-pill ${tone(t.upsidePct)}">${pct1(t.upsidePct)}</span></div>
     <div class="brief-sub">相对收盘 ${t.closingPrice.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}（自下而上汇总）</div>
-    <div class="brief-kv">${renderSectorChips(t.topUpsideSectors,'空间居前',v=>percent(v))}${renderSectorChips(t.bottomUpsideSectors,'空间居后',v=>percent(v))}</div></div>`:'';
+    <div class="brief-kv">${renderSectorChips(t.topUpsideSectors,'空间居前',v=>pct1(v))}${renderSectorChips(t.bottomUpsideSectors,'空间居后',v=>pct1(v))}</div></div>`:'';
   const ratingCard=r?`<div class="box"><h3>分析师评级分布</h3>
     <div class="brief-sub">共 ${r.total.toLocaleString('en-US')} 条评级${valid(r.buyAvg5y)?` · 买入 5 年均值 ${fixed(r.buyAvg5y,1)}%`:''}</div>
     <div class="rating-bar" role="img" aria-label="买入 ${r.buyPct}% 持有 ${r.holdPct}% 卖出 ${r.sellPct}%">
@@ -1529,7 +1530,7 @@ async function renderBrief(){
     const barCell=(v,max,rev)=>{
       const pctW=valid(v)?Math.min(100,Math.round(Math.abs(v)/max*100)):0;
       const cls=v<0?'est-bar neg':rev?'est-bar rev':'est-bar';
-      return `<div class="est-cell"><b class="${tone(v)}">${percent(v)}</b><div class="${cls}"><i style="width:${pctW}%"></i></div></div>`;
+      return `<div class="est-cell"><b class="${tone(v)}">${pct1(v)}</b><div class="${cls}"><i style="width:${pctW}%"></i></div></div>`;
     };
     estHtml=`<div class="box"><div class="brief-sec-h"><h3>未来季度与年度增速预期</h3><small>同比增速（%）</small></div>
       <table class="est-table" aria-label="标普500未来盈利与营收增速预期">
@@ -1553,8 +1554,8 @@ async function renderBrief(){
   host.innerHTML=`<div class="brief-head"><div class="brief-title"><h2>标普 500 盈利周报</h2><span class="val-date">${esc(d.reportDate)} 期</span></div>${linkUrl?`<a class="brief-link" href="${esc(linkUrl)}" target="_blank" rel="noopener">PDF 原文 ↗</a>`:''}</div>
     ${noticeHtml}
     <div class="box val-card"><div class="metrics val-grid">
-      <div class="val-item"><span>${q} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${percent(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
-      <div class="val-item"><span>${q} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${percent(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${q} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${pct1(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${q} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${pct1(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
       <div class="val-item"><span>${q} 净利润率</span><b>${mg&&valid(mg.value)?fixed(mg.value,1)+'%':'—'}</b><small>${mg&&valid(mg.yearAgo)?`去年 ${fixed(mg.yearAgo,1)}% · 5年 ${fixed(mg.avg5y,1)}%`:'—'}</small></div>
       <div class="val-item hi"><span>Forward 12M PE</span><b>${valid(val.forwardPe)?fixed(val.forwardPe,1)+'x':'—'}</b><small>${valid(val.forwardAvg5y)?`5年 ${fixed(val.forwardAvg5y,1)} · 10年 ${fixed(val.forwardAvg10y,1)}`:'—'}</small></div>
     </div>${scoreHtml}${chips.length?`<div class="val-sub">${chips.map(c=>`<span class="val-chip">${esc(c)}</span>`).join('')}</div>`:''}</div>
