@@ -2,14 +2,18 @@ import json
 import tempfile
 import unittest
 import zlib
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from factset import (
+    MAX_REPORTS,
     factset_weekly_brief,
     forward_pe_from_brief,
     load_archive,
     merge_reports,
+    probe_historical_years,
     update_archive,
 )
 from valuation import (
@@ -378,6 +382,116 @@ class FactSetBriefTests(unittest.TestCase):
         self.assertEqual(payload["etf"]["sp"]["forward"]["value"], 16.9)
         self.assertEqual(factset_out["brief"]["reportDate"], "2026-12-18")
         self.assertEqual(factset_out["brief"]["targets"]["targetPrice"], 9006.76)
+
+    def test_uncompressed_per_page_cmaps_and_decline_metrics(self):
+        # Font A maps <0001> -> "E" (page 1 /F2), Font B maps <0001> -> "Q" (page 2 /F2)
+        cmap_a = (
+            b"/CIDInit /ProcSet findresource begin begincmap "
+            b"1 beginbfchar <0001> <0045> endbfchar endcmap"
+        )
+        cmap_b = (
+            b"/CIDInit /ProcSet findresource begin begincmap "
+            b"1 beginbfchar <0001> <0051> endbfchar endcmap"
+        )
+        p1_stream = zlib.compress(
+            b"BT "
+            b"/F2 10 Tf 1 0 0 1 40 760 Tm [<0001>] TJ (ARNINGS INSIGHT) Tj "
+            b"1 0 0 1 40 740 Tm (January 19, 2024) Tj "
+            b"1 0 0 1 40 720 Tm (Valuation: The forward 12-month P/E ratio for the S&P 500 is 19.5.) Tj "
+            b"1 0 0 1 40 700 Tm (Earnings Decline: For Q4 2023, the blended \\(year-over-year\\) earnings decline for the S&P 500 is -1.7%.) Tj "
+            b"1 0 0 1 40 680 Tm (Revenue Decline: For Q4 2023, the blended \\(year-over-year\\) revenue decline for the S&P 500 is -0.8%.) Tj "
+            b"ET"
+        )
+        p2_stream = zlib.compress(
+            b"BT "
+            b"/F1 10 Tf 1 0 0 1 40 760 Tm (EARNINGS INSIGHT) Tj "
+            b"1 0 0 1 40 740 Tm (Earnings Decline: -1.7% The blended \\(year-over-year\\) earnings decline for Q4 2023 is -1.7%, which is below the 5-year average of 9.5% and below the 10-year average of 8.4%.) Tj "
+            b"/F2 10 Tf 1 0 0 1 40 720 Tm (Topic of the Week: 1) Tj "
+            b"1 0 0 1 40 700 Tm [<0001>] TJ (4 Earnings Snapshot) Tj "
+            b"ET"
+        )
+        pdf = (
+            b"%PDF-1.7\n"
+            b"1 0 obj<</Type/Catalog/Pages 2 0 R>>\nendobj\n"
+            b"2 0 obj<</Type/Pages/Count 2/Kids [3 0 R 4 0 R]>>\nendobj\n"
+            b"3 0 obj<</Type/Page/Parent 2 0 R/Resources 5 0 R/Contents [6 0 R]>>\nendobj\n"
+            b"4 0 obj<</Type/Page/Parent 2 0 R/Resources 7 0 R/Contents 8 0 R>>\nendobj\n"
+            b"5 0 obj<</Font<</F2 9 0 R>>>>\nendobj\n"
+            + f"6 0 obj<</Filter/FlateDecode/Length {len(p1_stream)}>>stream\n".encode("latin1")
+            + p1_stream
+            + b"\nendstream\nendobj\n"
+            b"7 0 obj<</Font<</F2 11 0 R>>>>\nendobj\n"
+            + f"8 0 obj<</Filter/FlateDecode/Length {len(p2_stream)}>>stream\n".encode("latin1")
+            + p2_stream
+            + b"\nendstream\nendobj\n"
+            b"9 0 obj<</Type/Font/Subtype/Type0/ToUnicode 10 0 R>>\nendobj\n"
+            + f"10 0 obj<</Length {len(cmap_a)}>>stream\n".encode("latin1")
+            + cmap_a
+            + b"\nendstream\nendobj\n"
+            b"11 0 obj<</Type/Font/Subtype/Type0/ToUnicode 12 0 R>>\nendobj\n"
+            + f"12 0 obj<</Length {len(cmap_b)}>>stream\n".encode("latin1")
+            + cmap_b
+            + b"\nendstream\nendobj\n%%EOF"
+        )
+        brief = factset_weekly_brief(pdf)
+        self.assertEqual(brief["reportDate"], "2024-01-19")
+        self.assertEqual(brief["valuation"]["forwardPe"], 19.5)
+        self.assertEqual(brief["metrics"]["earningsGrowth"]["value"], -1.7)
+        self.assertEqual(brief["metrics"]["earningsGrowth"]["avg5y"], 9.5)
+        self.assertEqual(brief["metrics"]["revenueGrowth"]["value"], -0.8)
+        self.assertEqual(brief["topics"], [{"index": 1, "title": "Q4 Earnings Snapshot"}])
+
+    def test_technical_issue_missing_valuation_and_collect_fallback(self):
+        no_val_pdf = _make_pdf([
+            "EARNINGS INSIGHT",
+            "December 20, 2024",
+            "Earnings Growth: For Q4 2024, the estimated (year-over-year) earnings growth rate for the S&P 500 is 11.9%.",
+        ])
+        brief = factset_weekly_brief(no_val_pdf, "https://advantage.factset.com/EarningsInsight_122024A.pdf")
+        self.assertEqual(brief["reportDate"], "2024-12-20")
+        self.assertEqual(brief["valuation"], {})
+        self.assertEqual(brief["metrics"]["earningsGrowth"]["value"], 11.9)
+        with self.assertRaises(ValueError):
+            forward_pe_from_brief(brief)
+
+        valid_prev = {
+            "reportDate": "2024-12-13",
+            "url": "https://advantage.factset.com/earningsinsight",
+            "valuation": {"forwardPe": 21.6, "forwardAvg5y": 19.7, "forwardAvg10y": 18.1},
+        }
+        def fake_json(url):
+            raise OSError("skip")
+        def fake_text(url):
+            raise OSError("skip")
+        with patch("sys.stderr"), \
+             patch("valuation.download_json", side_effect=fake_json), \
+             patch("valuation.download_text", side_effect=fake_text), \
+             patch("valuation.download_bytes") as dl:
+            payload, fresh = collect(None, factset_reports=[brief, valid_prev])
+        self.assertEqual(dl.call_count, 0)
+        self.assertEqual(fresh, 1)
+        self.assertEqual(payload["etf"]["sp"]["forward"]["value"], 21.6)
+        self.assertEqual(payload["etf"]["sp"]["forward"]["asOf"], "2024-12-13")
+
+    def test_probe_historical_years_thursday_fallback_and_max_reports(self):
+        self.assertEqual(MAX_REPORTS, 260)
+        thu_pdf = _make_pdf([
+            "EARNINGS INSIGHT",
+            "April 2, 2026",
+            "Valuation: The forward 12-month P/E ratio for the S&P 500 is 20.1.",
+        ])
+        calls = []
+        def fake_download(url):
+            calls.append(url)
+            if "040226.pdf" in url:
+                return url, thu_pdf
+            raise HTTPError(url, 404, "Not Found", None, None)
+
+        with patch("factset.download_pdf", side_effect=fake_download):
+            found = probe_historical_years([2026], max_workers=2, today_date=date(2026, 4, 10))
+        self.assertTrue(any("040326.pdf" in u for u in calls))
+        self.assertEqual([b["reportDate"] for b in found], ["2026-04-02"])
+        self.assertEqual(found[0]["valuation"]["forwardPe"], 20.1)
 
 
 if __name__ == "__main__":

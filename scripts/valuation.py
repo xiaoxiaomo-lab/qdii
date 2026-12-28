@@ -458,10 +458,15 @@ def collect(previous=None, *, factset_reports=None, factset_out=None):
 
     loaded_fwd = None
     if isinstance(factset_reports, list) and factset_reports:
-        try:
-            loaded_fwd = forward_pe_from_brief(factset_reports[0])
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            print(f"::warning::FactSet archive Forward PE: {exc}", file=sys.stderr)
+        last_exc = None
+        for report in factset_reports:
+            try:
+                loaded_fwd = forward_pe_from_brief(report)
+                break
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                last_exc = exc
+        if loaded_fwd is None and last_exc is not None:
+            print(f"::warning::FactSet archive Forward PE: {last_exc}", file=sys.stderr)
 
     if loaded_fwd is not None:
         fresh_count += 1
