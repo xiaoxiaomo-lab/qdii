@@ -750,6 +750,65 @@ def _parse_topics(pages):
     return topics
 
 
+def _is_stale_quarter(quarter_str, report_date):
+    m_q = re.fullmatch(r"Q([1-4])\s+(20\d\d)", str(quarter_str or "").strip(), re.I)
+    if not m_q or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(report_date or "")):
+        return False
+    qnum, qyr = int(m_q.group(1)), int(m_q.group(2))
+    yr, mo = int(report_date[:4]), int(report_date[5:7])
+    return (
+        qyr < yr - 1
+        or (mo >= 4 and qyr < yr)
+        or (mo <= 3 and qyr == yr - 1 and qnum != 4)
+    )
+
+
+def _normalize_metric_quarters(metrics, report_date, page1_flat):
+    """Fix occasional FactSet inner-page copy-paste quarter typos (e.g. Q4 2024 on Jan 2026)."""
+    if not metrics or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(report_date or "")):
+        return
+    yr, mo = int(report_date[:4]), int(report_date[5:7])
+    m_p1 = re.search(
+        r"Earnings (?:Growth|Decline):\s*For (Q[1-4]\s+20\d\d)\b",
+        page1_flat,
+        re.I,
+    )
+    p1_eg_q = m_p1.group(1) if m_p1 else None
+    raw_candidates = [
+        p1_eg_q,
+        (metrics.get("scorecard") or {}).get("quarter"),
+        (metrics.get("earningsGrowth") or {}).get("quarter"),
+        (metrics.get("revenueGrowth") or {}).get("quarter"),
+        (metrics.get("netProfitMargin") or {}).get("quarter"),
+    ]
+    valid_candidates = [
+        q for q in raw_candidates if q and not _is_stale_quarter(q, report_date)
+    ]
+    for key in ("earningsGrowth", "revenueGrowth", "netProfitMargin"):
+        entry = metrics.get(key)
+        if not isinstance(entry, dict) or not entry.get("quarter"):
+            continue
+        cur_q = entry["quarter"]
+        if not _is_stale_quarter(cur_q, report_date):
+            continue
+        m_q = re.fullmatch(r"Q([1-4])\s+(20\d\d)", str(cur_q).strip(), re.I)
+        if not m_q:
+            continue
+        qnum = int(m_q.group(1))
+        if key == "earningsGrowth" and p1_eg_q and not _is_stale_quarter(p1_eg_q, report_date):
+            entry["quarter"] = p1_eg_q
+            continue
+        same_q = next(
+            (q for q in valid_candidates if q.upper().startswith(f"Q{qnum} ")),
+            None,
+        )
+        if same_q:
+            entry["quarter"] = same_q
+        else:
+            fixed_yr = yr - 1 if (mo <= 3 and qnum == 4) else yr
+            entry["quarter"] = f"Q{qnum} {fixed_yr}"
+
+
 def factset_weekly_brief(pdf_bytes, final_url=""):
     """Parse a FactSet Earnings Insight PDF into structured JSON fields."""
     pages = extract_pdf_commentary_pages(pdf_bytes)
@@ -762,6 +821,7 @@ def factset_weekly_brief(pdf_bytes, final_url=""):
 
     report_date = _parse_report_date(page1_flat, final_url)
     metrics = _parse_metrics(page1_flat, flat)
+    _normalize_metric_quarters(metrics, report_date, page1_flat)
     valuation = _parse_valuation(flat, required=False)
     if valuation.get("forwardPe") is None and not (
         metrics.get("earningsGrowth")

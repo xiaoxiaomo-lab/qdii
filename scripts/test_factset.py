@@ -493,6 +493,43 @@ class FactSetBriefTests(unittest.TestCase):
         self.assertEqual([b["reportDate"] for b in found], ["2026-04-02"])
         self.assertEqual(found[0]["valuation"]["forwardPe"], 20.1)
 
+    def test_new_year_stale_quarter_typo_correction(self):
+        jan26_pdf = _make_pdf(
+            [
+                "EARNINGS INSIGHT",
+                "January 16, 2026",
+                "Earnings Growth: For Q4 2025, the blended (year-over-year) earnings growth rate for the S&P 500 is 8.2%.",
+                "Valuation: The forward 12-month P/E ratio for the S&P 500 is 22.0.",
+            ],
+            [
+                "EARNINGS INSIGHT",
+                "Earnings Growth: 8.2% The blended (year-over-year) earnings growth rate for Q4 2024 is 8.2%, which is below the 5-year average of 15.9% and below the 10-year average of 9.9%.",
+            ],
+        )
+        brief26 = factset_weekly_brief(jan26_pdf)
+        self.assertEqual(brief26["reportDate"], "2026-01-16")
+        self.assertEqual(brief26["quarter"], "Q4 2025")
+        self.assertEqual(brief26["metrics"]["earningsGrowth"]["quarter"], "Q4 2025")
+        self.assertEqual(brief26["metrics"]["earningsGrowth"]["value"], 8.2)
+
+        mar25_pdf = _make_pdf(
+            [
+                "EARNINGS INSIGHT",
+                "March 7, 2025",
+                "Earnings Growth: For Q1 2025, the estimated (year-over-year) earnings growth rate for the S&P 500 is 7.3%.",
+                "Valuation: The forward 12-month P/E ratio for the S&P 500 is 20.7.",
+            ],
+            [
+                "EARNINGS INSIGHT",
+                "Earnings Growth: 7.3% The estimated (year-over-year) earnings growth rate for Q1 2025 is 7.3%, which is below the 5-year average of 10.4% and below the 10-year average of 8.5%.",
+                "Net Profit Margin: 12.1% The estimated net profit margin for the S&P 500 for Q1 2024 is 12.1%, which is above the year-ago net profit margin of 11.8% and above the 5-year average of 11.6%.",
+            ],
+        )
+        brief25 = factset_weekly_brief(mar25_pdf)
+        self.assertEqual(brief25["reportDate"], "2025-03-07")
+        self.assertEqual(brief25["metrics"]["earningsGrowth"]["quarter"], "Q1 2025")
+        self.assertEqual(brief25["metrics"]["netProfitMargin"]["quarter"], "Q1 2025")
+
 
 if __name__ == "__main__":
     unittest.main()
