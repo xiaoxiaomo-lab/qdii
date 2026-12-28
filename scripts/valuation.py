@@ -11,9 +11,9 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 try:
-    from factset import factset_weekly_brief
+    from factset import factset_weekly_brief, forward_pe_from_brief, load_archive
 except ImportError:  # pragma: no cover
-    from scripts.factset import factset_weekly_brief
+    from scripts.factset import factset_weekly_brief, forward_pe_from_brief, load_archive
 
 ROOT = Path(__file__).resolve().parents[1]
 CN = timezone(timedelta(hours=8))
@@ -428,7 +428,7 @@ def _fetch_voo():
         return vanguard_voo_investor(download_text(VANGUARD_VOO_INVESTOR))
 
 
-def collect(previous=None, *, factset_out=None):
+def collect(previous=None, *, factset_reports=None, factset_out=None):
     prev_etf = previous.get("etf") if isinstance(previous, dict) and isinstance(previous.get("etf"), dict) else {}
     prev_hist = previous.get("history") if isinstance(previous, dict) and isinstance(previous.get("history"), dict) else {}
 
@@ -456,28 +456,43 @@ def collect(previous=None, *, factset_out=None):
             if isinstance(fallback.get(key), dict):
                 target[key] = dict(fallback[key])
 
-    try:
-        final_url, pdf_bytes = download_bytes(FACTSET_EARNINGS_INSIGHT)
-        fwd_sp = factset_sp500_forward_pe(pdf_bytes, final_url)
+    loaded_fwd = None
+    if isinstance(factset_reports, list) and factset_reports:
+        try:
+            loaded_fwd = forward_pe_from_brief(factset_reports[0])
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            print(f"::warning::FactSet archive Forward PE: {exc}", file=sys.stderr)
+
+    if loaded_fwd is not None:
         fresh_count += 1
         sp_entry = dict(etf.get("sp") or {})
         if not sp_entry:
             sp_entry = {"ticker": "VOO", "source": "Vanguard", "url": VANGUARD_VOO_ADVISORS}
-        sp_entry["forward"] = fwd_sp
+        sp_entry["forward"] = loaded_fwd
         etf["sp"] = sp_entry
-        if isinstance(factset_out, dict):
-            try:
-                factset_out["brief"] = factset_weekly_brief(pdf_bytes, final_url)
-            except (ValueError, KeyError, TypeError, AttributeError, zlib.error) as brief_exc:
-                print(f"::warning::FactSet weekly brief: {brief_exc}", file=sys.stderr)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, zlib.error) as exc:
-        print(f"::warning::FactSet S&P 500 Forward PE: {exc}", file=sys.stderr)
-        prev_fwd = (prev_etf.get("sp") or {}).get("forward")
-        if isinstance(prev_fwd, dict):
+    else:
+        try:
+            final_url, pdf_bytes = download_bytes(FACTSET_EARNINGS_INSIGHT)
+            fwd_sp = factset_sp500_forward_pe(pdf_bytes, final_url)
+            fresh_count += 1
             sp_entry = dict(etf.get("sp") or {})
-            if sp_entry:
-                sp_entry["forward"] = dict(prev_fwd)
-                etf["sp"] = sp_entry
+            if not sp_entry:
+                sp_entry = {"ticker": "VOO", "source": "Vanguard", "url": VANGUARD_VOO_ADVISORS}
+            sp_entry["forward"] = fwd_sp
+            etf["sp"] = sp_entry
+            if isinstance(factset_out, dict):
+                try:
+                    factset_out["brief"] = factset_weekly_brief(pdf_bytes, final_url)
+                except (ValueError, KeyError, TypeError, AttributeError, zlib.error) as brief_exc:
+                    print(f"::warning::FactSet weekly brief: {brief_exc}", file=sys.stderr)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, zlib.error) as exc:
+            print(f"::warning::FactSet S&P 500 Forward PE: {exc}", file=sys.stderr)
+            prev_fwd = (prev_etf.get("sp") or {}).get("forward")
+            if isinstance(prev_fwd, dict):
+                sp_entry = dict(etf.get("sp") or {})
+                if sp_entry:
+                    sp_entry["forward"] = dict(prev_fwd)
+                    etf["sp"] = sp_entry
 
     return {"etf": etf, "history": history}, fresh_count
 
@@ -494,22 +509,9 @@ def main():
         except (OSError, ValueError):
             previous = None
 
-    factset_out = {}
-    payload, fresh_count = collect(previous, factset_out=factset_out)
+    factset_reports = load_archive(factset_output) if factset_output.exists() else []
+    payload, fresh_count = collect(previous, factset_reports=factset_reports or None)
     now_iso = datetime.now(CN).isoformat(timespec="seconds")
-
-    if factset_out.get("brief"):
-        factset_snapshot = {"asOf": now_iso, **factset_out["brief"]}
-        factset_output.parent.mkdir(exist_ok=True)
-        ftmp = factset_output.with_suffix(".tmp")
-        ftmp.write_text(
-            json.dumps(factset_snapshot, ensure_ascii=False, separators=(",", ":")) + "\n",
-            encoding="utf-8",
-        )
-        ftmp.replace(factset_output)
-        print(f"Updated {factset_output}: reportDate={factset_snapshot['reportDate']}")
-    elif factset_output.exists():
-        print("::warning::No fresh FactSet brief; keeping previous snapshot.", file=sys.stderr)
 
     if fresh_count == 0:
         if previous:

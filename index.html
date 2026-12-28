@@ -284,13 +284,44 @@ dialog .tools{margin:10px 0}
 .brief-topic-text{flex:1;min-width:0;font-size:12px;line-height:1.45;color:var(--ink)}
 .brief-topic a{flex-shrink:0;font-size:11px;white-space:nowrap;align-self:center}
 @media(max-width:600px){.brief-split{grid-template-columns:1fr}}
+.brief-actions{display:inline-flex;align-items:center;gap:6px}
+.brief-list-wrap{display:flex;flex-direction:column;gap:7px}
+.brief-item{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;transition:border-color .15s}
+.brief-item[data-open="true"]{border-color:var(--edge)}
+.brief-row{width:100%;border:none;border-radius:0;background:transparent;padding:11px 13px;text-align:left;display:grid;grid-template-columns:minmax(150px,1.45fr) repeat(4,minmax(60px,1fr)) 20px;align-items:center;gap:6px 10px;white-space:normal}
+.brief-row:active{transform:none}
+.brief-item[data-open="true"]>.brief-row{background:var(--soft);border-bottom:1px solid var(--line)}
+.brief-id{display:flex;flex-direction:column;gap:2px;min-width:0}
+.brief-id-top{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.brief-date{font-size:13.5px;font-weight:750;color:var(--ink);letter-spacing:-.2px;white-space:nowrap}
+.brief-new{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--tint);color:var(--blue);border:1px solid var(--edge);white-space:nowrap}
+.brief-qtag{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brief-stat{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
+.brief-stat span{font-size:10px;color:var(--sub);line-height:1.2;white-space:nowrap}
+.brief-stat b{font-size:13px;font-weight:750;line-height:1.25;color:var(--ink);white-space:nowrap}
+.brief-stat b.up{color:var(--red)}.brief-stat b.down{color:var(--green)}.brief-stat b.pe{color:var(--blue)}
+.brief-chev{width:16px;height:16px;color:var(--sub);transition:transform .18s ease;justify-self:end;flex-shrink:0}
+.brief-item[data-open="true"] .brief-chev{transform:rotate(180deg);color:var(--blue)}
+.brief-detail{padding:10px;background:var(--bg)}
+.brief-detail .box:last-child{margin-bottom:0}
+.brief-detail-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin:0 2px 8px;font-size:11.5px;color:var(--sub)}
+@media(max-width:560px){
+  .brief-row{grid-template-columns:repeat(4,minmax(0,1fr));padding:10px;gap:8px 6px}
+  .brief-id{grid-column:1 / 4;grid-row:1}
+  .brief-chev{grid-column:4;grid-row:1}
+  .brief-stat{background:var(--soft);border:1px solid var(--grid);border-radius:8px;padding:5px 6px;align-items:flex-start}
+  .brief-item[data-open="true"] .brief-stat{background:var(--paper)}
+  .brief-stat b{font-size:12px}
+  .brief-detail{padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.brief-chev{transition:none}}
 .close{font-size:21px;color:var(--sub);padding:0 5px}
 .primary{width:100%;background:#3c68d9;color:white;font-weight:600;border:none;font-size:14px;padding:10px;margin-top:12px}
 .danger{color:var(--red)}
 .result{width:100%;text-align:left;white-space:normal;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .result span{color:var(--blue);flex-shrink:0}
 #notice{position:fixed;bottom:24px;width:max-content;max-width:94vw;left:50%;transform:translateX(-50%);color:var(--paper);background:var(--ink);padding:10px 16px;border-radius:9px;z-index:10}
-@media(hover:hover){button:not(:disabled):hover{border-color:var(--edge);color:var(--blue)}nav#pages button:not(:disabled):hover{border-color:transparent}nav#pages button[aria-pressed="true"]:hover{border-bottom-color:var(--blue)}tr:hover td{background:var(--tint)}}
+@media(hover:hover){button:not(:disabled):hover{border-color:var(--edge);color:var(--blue)}.brief-row:hover{background:var(--soft);color:var(--ink)}nav#pages button:not(:disabled):hover{border-color:transparent}nav#pages button[aria-pressed="true"]:hover{border-bottom-color:var(--blue)}tr:hover td{background:var(--tint)}}
 @media(max-width:600px){
   .market-bar{flex-direction:column;align-items:stretch;gap:6px}
   .search-box{flex:none;width:100%}
@@ -1444,7 +1475,7 @@ const guideHtml=`<article class="box"><h2>场内溢价怎么算？</h2>
     <li>场外近1年收益按复权净值计算。同类基金统一起止日期，基准为纳指100或标普500美元价格指数乘当日美元兑人民币汇率，不含指数分红再投资，可能与基金合同基准不同。点击基金名查看实际区间和基准收益。</li>
     <li>跟踪偏差为近1年基金收益率减去人民币指数收益率，正值表示跑赢，负值表示跑输。年化跟踪误差衡量收益差的波动，按同期相邻匹配日的收益差计算样本标准差，再乘以 √242。少于 200 组不展示误差。即使持续跑输，误差也可能很小。</li>
     <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；DIA 市盈率与 Forward PE 采集自 State Street 官网；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，道琼斯十年历史市盈率与分位采集自 WorldPERatio（DIA/道指口径），各口径分别标注且未混拼。</li>
-    <li><strong>FactSet 周报</strong>：自动解析每周五发布的 FactSet 官方 Earnings Insight PDF，生成静态快照 <code>data/factset.json</code>，汇总标普 500 盈利/营收增速、净利润率、业绩指引、远期与滚动 P/E、目标价、评级分布、未来预期与本周专题。</li>
+    <li><strong>FactSet 周报</strong>：每周六北京时间 08:05 自动运行独立任务，仅抓取 FactSet 官方主周报 <code>Earnings Insight</code> PDF，追加保存至 <code>data/factset.json</code>（保留近 26 期，节假日休刊不重复提交）。标普 500 远期 Forward PE 同步复用该快照，不再每日重复请求 FactSet。</li>
   </ul>
 </article>
 <article class="box"><h2>隐私</h2><p>监控列表和主题保存在当前浏览器。外部数据可能延迟或中断，本页仅供参考。</p></article>`;
@@ -1456,15 +1487,27 @@ const sectorZh={
 const zhSector=name=>sectorZh[name]||name;
 const safeUrl=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
 let factsetPromise=null,briefToken=0;
+function normalizeFactsetData(data){
+  if(!data||typeof data!=='object')return null;
+  const raw=Array.isArray(data.reports)?data.reports:(data.reportDate&&data.valuation?[data]:[]);
+  const reports=raw.filter(r=>r&&typeof r==='object'&&r.reportDate&&r.valuation&&typeof r.valuation==='object')
+    .map(r=>({...r,url:safeUrl(r.url),pdfUrl:safeUrl(r.pdfUrl)}))
+    .sort((a,b)=>String(b.reportDate).localeCompare(String(a.reportDate)));
+  if(!reports.length)return null;
+  return {
+    asOf:typeof data.asOf==='string'?data.asOf:'',
+    url:safeUrl(data.url)||'https://advantage.factset.com/earningsinsight',
+    reports
+  };
+}
 function loadFactset(force=false){
   if(force||!factsetPromise){
     factsetPromise=fetch('./data/factset.json',{cache:'no-store',signal:AbortSignal.timeout(9000)})
       .then(r=>{if(!r.ok)throw Error();return r.json()})
       .then(data=>{
-        if(!data||typeof data!=='object'||!data.reportDate||!data.valuation)throw Error();
-        data.url=safeUrl(data.url);
-        data.pdfUrl=safeUrl(data.pdfUrl);
-        return data;
+        const normalized=normalizeFactsetData(data);
+        if(!normalized)throw Error();
+        return normalized;
       }).catch(()=>{factsetPromise=null;return null});
   }
   return factsetPromise;
@@ -1480,20 +1523,19 @@ function formatBriefNotice(raw){
   }
   return raw;
 }
+function briefPhaseLabel(d){
+  const q=d?.quarter||'';
+  if(valid(d?.metrics?.scorecard?.reportedPct))return `${q||'当季'} · 已披露 ${d.metrics.scorecard.reportedPct}%`;
+  const basisMap={estimated:'季前预期',blended:'财报季混合',actual:'实际终值'};
+  const basis=d?.metrics?.earningsGrowth?.basis;
+  if(basis)return `${q||'当季'} · ${basisMap[basis]||'周报'}`;
+  return `${q||'标普 500'} · 周报`;
+}
 function renderSectorChips(list,label,fmt){
   if(!Array.isArray(list)||!list.length)return '';
   return `<div class="brief-kv-row"><span class="brief-kv-lbl">${esc(label)}</span>${list.map(s=>`<span class="val-chip">${esc(zhSector(s.name))} ${esc(fmt(s.value))}</span>`).join('')}</div>`;
 }
-async function renderBrief(){
-  const id=++briefToken,host=$('#briefBody');
-  host.innerHTML='<div class="empty">正在加载 FactSet 周报简报…</div>';
-  const d=await loadFactset();
-  if(id!==briefToken||view!=='brief')return;
-  if(!d){
-    host.innerHTML='<div class="empty">未能加载 FactSet 周报简报。 <button type="button" class="link" id="retryBrief">重新加载</button></div>';
-    $('#retryBrief').onclick=()=>{factsetPromise=null;renderBrief()};
-    return;
-  }
+function renderBriefDetail(d,{hideNotice=false}={}){
   const m=d.metrics||{},val=d.valuation||{},eg=m.earningsGrowth,rg=m.revenueGrowth,mg=m.netProfitMargin,gd=m.guidance,sc=m.scorecard;
   const q=esc(d.quarter||'当季');
   const linkUrl=safeUrl(d.pdfUrl||d.url);
@@ -1507,7 +1549,7 @@ async function renderBrief(){
   if(eg&&valid(eg.startOfQuarter))chips.push(`季初盈利预期 ${pct1(eg.startOfQuarter)} → ${pct1(eg.value)}`);
   if(rg&&valid(rg.startOfQuarter))chips.push(`季初营收预期 ${pct1(rg.startOfQuarter)} → ${pct1(rg.value)}`);
   if(valid(d.reportingNextWeek))chips.push(`下周披露财报 ${d.reportingNextWeek} 家`);
-  const noticeHtml=d.notice?`<div class="brief-notice" title="${esc(d.notice)}">${esc(formatBriefNotice(d.notice))}</div>`:'';
+  const noticeHtml=!hideNotice&&d.notice?`<div class="brief-notice" title="${esc(d.notice)}">${esc(formatBriefNotice(d.notice))}</div>`:'';
   const scoreHtml=sc?`<div class="brief-scorecard"><b>${esc(sc.quarter)} 财报季进度</b><span>已披露 ${sc.reportedPct}%</span><span>EPS 超预期 ${sc.epsBeatPct}%</span><span>营收超预期 ${sc.revBeatPct}%</span>${valid(sc.epsSurprisePct)?`<span>平均惊喜 <span class="${tone(sc.epsSurprisePct)}">${pct1(sc.epsSurprisePct)}</span></span>`:''}</div>`:'';
   const t=d.targets,r=d.ratings;
   const targetCard=t?`<div class="box"><h3>12 个月目标价</h3>
@@ -1550,17 +1592,76 @@ async function renderBrief(){
   const topics=Array.isArray(d.topics)?d.topics:[];
   const topicsHtml=topics.map(tp=>`<div class="brief-topic"><span class="brief-topic-tag">专题 ${tp.index}</span><div class="brief-topic-text">${esc(tp.title)}</div>${linkUrl?`<a href="${esc(linkUrl)}" target="_blank" rel="noopener">原文 ↗</a>`:''}</div>`).join('');
   const insHtml=bullets.length||topicsHtml?`<div class="box"><div class="brief-sec-h"><h3>板块强弱与本周专题</h3><small>${topics.length?'含 Topic of the Week':'板块摘要'}</small></div>${bullets.length?`<ul class="brief-list">${bullets.map(b=>`<li>${b}</li>`).join('')}</ul>`:''}${topicsHtml}</div>`:'';
-  const asOf=d.asOf?d.asOf.slice(0,16).replace('T',' ')+'（北京）':'';
-  host.innerHTML=`<div class="brief-head"><div class="brief-title"><h2>标普 500 盈利周报</h2><span class="val-date">${esc(d.reportDate)} 期</span></div>${linkUrl?`<a class="brief-link" href="${esc(linkUrl)}" target="_blank" rel="noopener">PDF 原文 ↗</a>`:''}</div>
+  return `<div class="brief-detail-bar"><span>标普 500 盈利周报 · ${esc(d.reportDate)} 期</span>${linkUrl?`<a class="brief-link" href="${esc(linkUrl)}" target="_blank" rel="noopener">PDF 原文 ↗</a>`:''}</div>
     ${noticeHtml}
     <div class="box val-card"><div class="metrics val-grid">
-      <div class="val-item"><span>${q} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${pct1(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
-      <div class="val-item"><span>${q} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${pct1(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
-      <div class="val-item"><span>${q} 净利润率</span><b>${mg&&valid(mg.value)?fixed(mg.value,1)+'%':'—'}</b><small>${mg&&valid(mg.yearAgo)?`去年 ${fixed(mg.yearAgo,1)}% · 5年 ${fixed(mg.avg5y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${esc(eg?.quarter||d.quarter||'当季')} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${pct1(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${esc(rg?.quarter||d.quarter||'当季')} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${pct1(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${esc(mg?.quarter||d.quarter||'当季')} 净利润率</span><b>${mg&&valid(mg.value)?fixed(mg.value,1)+'%':'—'}</b><small>${mg&&valid(mg.yearAgo)?`去年 ${fixed(mg.yearAgo,1)}% · 5年 ${fixed(mg.avg5y,1)}%`:'—'}</small></div>
       <div class="val-item hi"><span>Forward 12M PE</span><b>${valid(val.forwardPe)?fixed(val.forwardPe,1)+'x':'—'}</b><small>${valid(val.forwardAvg5y)?`5年 ${fixed(val.forwardAvg5y,1)} · 10年 ${fixed(val.forwardAvg10y,1)}`:'—'}</small></div>
     </div>${scoreHtml}${chips.length?`<div class="val-sub">${chips.map(c=>`<span class="val-chip">${esc(c)}</span>`).join('')}</div>`:''}</div>
-    ${splitHtml}${estHtml}${insHtml}
-    <div class="note">数据自动提取自 <a href="${esc(safeUrl(d.url)||'https://advantage.factset.com/earningsinsight')}" target="_blank" rel="noopener">FactSet Earnings Insight</a> 官方周报（${esc(d.reportDate)} 期）${asOf?' · 快照更新于 '+esc(asOf):''}。本周专题标题保留原文，点击“PDF 原文”可查看完整图表。</div>`;
+    ${splitHtml}${estHtml}${insHtml}`;
+}
+async function renderBrief(){
+  const id=++briefToken,host=$('#briefBody');
+  host.innerHTML='<div class="empty">正在加载 FactSet 周报列表…</div>';
+  const archive=await loadFactset();
+  if(id!==briefToken||view!=='brief')return;
+  if(!archive){
+    host.innerHTML='<div class="empty">未能加载 FactSet 周报简报。 <button type="button" class="link" id="retryBrief">重新加载</button></div>';
+    $('#retryBrief').onclick=()=>{factsetPromise=null;renderBrief()};
+    return;
+  }
+  const {reports,url:siteUrl}=archive;
+  const pct1=v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—';
+  const latestNotice=reports[0].notice?`<div class="brief-notice" title="${esc(reports[0].notice)}">${esc(formatBriefNotice(reports[0].notice))}</div>`:'';
+  const rowsHtml=reports.map((d,idx)=>{
+    const eg=d.metrics?.earningsGrowth?.value,rg=d.metrics?.revenueGrowth?.value;
+    const fpe=d.valuation?.forwardPe,up=d.targets?.upsidePct;
+    const panelId=`briefPanel-${idx}`;
+    return `<div class="brief-item" data-idx="${idx}" data-open="false">
+      <button type="button" class="brief-row" aria-expanded="false" aria-controls="${panelId}">
+        <div class="brief-id"><div class="brief-id-top"><span class="brief-date">${esc(d.reportDate)}</span>${idx===0?'<span class="brief-new">最新</span>':''}</div><span class="brief-qtag">${esc(briefPhaseLabel(d))}</span></div>
+        <div class="brief-stat"><span>盈利</span><b class="${tone(eg)}">${pct1(eg)}</b></div>
+        <div class="brief-stat"><span>营收</span><b class="${tone(rg)}">${pct1(rg)}</b></div>
+        <div class="brief-stat"><span>前瞻 PE</span><b class="pe">${valid(fpe)?fixed(fpe,1)+'x':'—'}</b></div>
+        <div class="brief-stat"><span>目标空间</span><b class="${tone(up)}">${pct1(up)}</b></div>
+        <svg class="brief-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="brief-detail" id="${panelId}" hidden></div>
+    </div>`;
+  }).join('');
+  const asOf=archive.asOf?archive.asOf.slice(0,16).replace('T',' ')+'（北京）':'';
+  host.innerHTML=`<div class="brief-head"><div class="brief-title"><h2>FactSet 盈利周报</h2><span class="val-date">每周更新 · 共 ${reports.length} 期</span></div><div class="brief-actions"><button type="button" class="brief-link" id="briefCollapseAll" hidden>全部收起</button><a class="brief-link" href="${esc(siteUrl)}" target="_blank" rel="noopener">官网 ↗</a></div></div>
+    ${latestNotice}
+    <div class="brief-list-wrap" id="briefList">${rowsHtml}</div>
+    <div class="note">每周六自动抓取 <a href="${esc(siteUrl)}" target="_blank" rel="noopener">FactSet Earnings Insight</a> 官方周报（保留近 26 期），点击任意一期展开完整简报${asOf?' · 最近同步 '+esc(asOf):''}。</div>`;
+  const list=$('#briefList'),collapseBtn=$('#briefCollapseAll');
+  const syncCollapseBtn=()=>{collapseBtn.hidden=!list.querySelector('.brief-item[data-open="true"]')};
+  list.onclick=e=>{
+    const row=e.target.closest('.brief-row');
+    if(!row)return;
+    const item=row.closest('.brief-item');
+    const idx=+item.dataset.idx;
+    const panel=item.querySelector('.brief-detail');
+    const open=item.dataset.open!=='true';
+    if(open&&!panel.dataset.loaded){
+      panel.innerHTML=renderBriefDetail(reports[idx],{hideNotice:idx===0&&Boolean(reports[0].notice)});
+      panel.dataset.loaded='1';
+    }
+    item.dataset.open=String(open);
+    row.setAttribute('aria-expanded',String(open));
+    panel.hidden=!open;
+    syncCollapseBtn();
+  };
+  collapseBtn.onclick=()=>{
+    for(const item of list.querySelectorAll('.brief-item[data-open="true"]')){
+      item.dataset.open='false';
+      item.querySelector('.brief-row').setAttribute('aria-expanded','false');
+      item.querySelector('.brief-detail').hidden=true;
+    }
+    syncCollapseBtn();
+  };
 }
 $('#openGuide').onclick=()=>openDialog('数据说明',guideHtml);
 $('#refresh').onclick=()=>{

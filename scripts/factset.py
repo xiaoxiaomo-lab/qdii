@@ -1,9 +1,27 @@
-"""Parse the weekly FactSet Earnings Insight PDF into a structured JSON brief."""
-from datetime import datetime
+"""Parse the weekly FactSet Earnings Insight PDF into a structured JSON archive."""
+import argparse
+from datetime import date, datetime, timedelta, timezone
+import json
+from pathlib import Path
 import re
+import sys
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 import zlib
 
 FACTSET_EARNINGS_INSIGHT = "https://advantage.factset.com/earningsinsight"
+FACTSET_ARCHIVE_BASE = (
+    "https://advantage.factset.com/hubfs/Website/Resources%20Section/"
+    "Research%20Desk/Earnings%20Insight/"
+)
+MAX_REPORTS = 26
+CN = timezone(timedelta(hours=8))
+ROOT = Path(__file__).resolve().parents[1]
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "Chrome/126.0.0.0 Safari/537.36"
+)
 
 _MONTHS = (
     "January|February|March|April|May|June|July|"
@@ -48,23 +66,135 @@ def _parse_count(raw):
     return int(text.replace(",", ""))
 
 
-def _extract_stream_text(dec_bytes):
+def _decode_cmap_hex(hex_str):
+    if len(hex_str) >= 4 and len(hex_str) % 2 == 0:
+        try:
+            return bytes.fromhex(hex_str).decode("utf-16-be")
+        except UnicodeDecodeError:
+            pass
+    try:
+        return chr(int(hex_str, 16))
+    except ValueError:
+        return ""
+
+
+def _parse_cmap(text):
+    cmap = {}
+    for blk in re.findall(r"\bbeginbfchar\b(.*?)\bendbfchar\b", text, re.S):
+        for src, dst in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
+            decoded = _decode_cmap_hex(dst)
+            if decoded:
+                cmap[int(src, 16)] = decoded
+    for blk in re.findall(r"\bbeginbfrange\b(.*?)\bendbfrange\b", text, re.S):
+        for m in re.finditer(
+            r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]+)\])",
+            blk,
+        ):
+            lo = int(m.group(1), 16)
+            hi = int(m.group(2), 16)
+            if m.group(3) is not None:
+                start_dst = int(m.group(3), 16)
+                for offset in range(max(0, hi - lo + 1)):
+                    try:
+                        cmap[lo + offset] = chr(start_dst + offset)
+                    except ValueError:
+                        continue
+            elif m.group(4) is not None:
+                dsts = re.findall(r"<([0-9A-Fa-f]+)>", m.group(4))
+                for offset, dst in enumerate(dsts):
+                    if lo + offset > hi:
+                        break
+                    decoded = _decode_cmap_hex(dst)
+                    if decoded:
+                        cmap[lo + offset] = decoded
+    return cmap
+
+
+def _extract_font_cmaps(pdf_bytes):
+    obj_cmaps = {}
+    font_to_unicode = {}
+    font_refs = {}
+    obj_re = re.compile(rb"(\d+)\s+0\s+obj\b(.*?)endobj", re.S)
+    stream_re = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)
+    tu_re = re.compile(rb"/ToUnicode\s+(\d+)\s+0\s+R")
+    fref_re = re.compile(rb"/F(\d+)\s+(\d+)\s+0\s+R")
+
+    for m in obj_re.finditer(pdf_bytes):
+        obj_id = int(m.group(1))
+        body = m.group(2)
+        m_st = stream_re.search(body)
+        if m_st:
+            try:
+                dec = zlib.decompress(m_st.group(1))
+            except zlib.error:
+                dec = b""
+            if b"begincmap" in dec:
+                parsed = _parse_cmap(dec.decode("latin1"))
+                if parsed:
+                    obj_cmaps[obj_id] = parsed
+        m_tu = tu_re.search(body)
+        if m_tu:
+            font_to_unicode[obj_id] = int(m_tu.group(1))
+        for fnum, ref_id in fref_re.findall(body):
+            font_refs.setdefault(f"/F{fnum.decode('ascii')}", []).append(int(ref_id))
+
+    font_obj_cmaps = {
+        fid: obj_cmaps[tu_id]
+        for fid, tu_id in font_to_unicode.items()
+        if tu_id in obj_cmaps
+    }
+    font_name_cmaps = {}
+    for fname, ref_ids in font_refs.items():
+        for ref_id in ref_ids:
+            if ref_id in font_obj_cmaps:
+                font_name_cmaps[fname] = font_obj_cmaps[ref_id]
+                break
+    return font_name_cmaps
+
+
+def _decode_pdf_hex_string(hex_str, cmap):
+    if not cmap:
+        return ""
+    clean = re.sub(r"\s+", "", hex_str)
+    if len(clean) < 4 or len(clean) % 4 != 0:
+        return ""
+    chars = []
+    for i in range(0, len(clean), 4):
+        code = int(clean[i:i + 4], 16)
+        chars.append(cmap.get(code, ""))
+    return "".join(chars)
+
+
+def _extract_stream_text(dec_bytes, font_cmaps=None):
     s = dec_bytes.decode("latin1")
     out = []
     last_y = None
+    cur_font = None
     token_re = re.compile(
-        r"(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm"
+        r"(/F\d+)\s+-?\d+(?:\.\d+)?\s+Tf"
+        r"|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm"
         r"|\((?:\\.|[^\\()])*\)\s*Tj"
-        r"|\[(?:[^\[\]]|\((?:\\.|[^\\()])*\))*\]\s*TJ"
+        r"|<[0-9A-Fa-f\s]*>\s*Tj"
+        r"|\[(?:[^\[\]]|\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>)*\]\s*TJ"
     )
+    part_re = re.compile(r"\(((?:\\.|[^\\()])*)\)|<([0-9A-Fa-f\s]+)>")
     for blk in re.findall(r"BT\b(.*?)\bET", s, re.S):
         cur_y = last_y
         for m in token_re.finditer(blk):
-            if m.group(2) is not None:
-                cur_y = round(float(m.group(2)), 1)
+            if m.group(1) is not None:
+                cur_font = m.group(1)
                 continue
-            buf = [lit for lit in re.findall(r"\(((?:\\.|[^\\()])*)\)", m.group(0))]
-            chunk = re.sub(r"\\([()\\])", r"\1", "".join(buf))
+            if m.group(3) is not None:
+                cur_y = round(float(m.group(3)), 1)
+                continue
+            cmap = font_cmaps.get(cur_font) if font_cmaps and cur_font else None
+            buf = []
+            for pm in part_re.finditer(m.group(0)):
+                if pm.group(1) is not None:
+                    buf.append(re.sub(r"\\([()\\])", r"\1", pm.group(1)))
+                elif pm.group(2) is not None and cmap:
+                    buf.append(_decode_pdf_hex_string(pm.group(2), cmap))
+            chunk = "".join(buf)
             if not chunk:
                 continue
             if last_y is not None and cur_y is not None and abs(cur_y - last_y) > 2:
@@ -77,6 +207,7 @@ def _extract_stream_text(dec_bytes):
 
 def extract_pdf_commentary_pages(pdf_bytes, max_pages=18):
     """Extract text pages from the commentary section of a FactSet PDF."""
+    font_cmaps = _extract_font_cmaps(pdf_bytes)
     streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf_bytes, re.S)
     all_texts = []
     insight_pages = []
@@ -87,7 +218,7 @@ def extract_pdf_commentary_pages(pdf_bytes, max_pages=18):
             continue
         if b"BT" not in dec or (b"Tj" not in dec and b"TJ" not in dec):
             continue
-        text = _extract_stream_text(dec)
+        text = _extract_stream_text(dec, font_cmaps)
         if not text.strip():
             continue
         all_texts.append(text)
@@ -320,7 +451,7 @@ def _parse_metrics(page1_flat, flat):
 
     m_sc = re.search(
         r"Earnings Scorecard:\s*For (Q[1-4]\s+20\d\d)[^.]*?(\d+)% of S&P 500 companies (?:have reported|reporting) actual results[^.]*?"
-        r"(\d+)% of S&P 500 companies have reported a positive EPS surprise and (\d+)% of S&P 500 companies have reported a positive revenue surprise",
+        r"(\d+)% of S&P 500 companies (?:have|has) reported a positive EPS surprise and (\d+)% of S&P 500 companies (?:have|has) reported a positive revenue surprise",
         page1_flat,
         re.I,
     )
@@ -332,8 +463,12 @@ def _parse_metrics(page1_flat, flat):
             "revBeatPct": int(m_sc.group(4)),
         }
         m_sup = re.search(
-            r"Earnings Surprise:[^.]*?reporting earnings (?:that are )?(\d+(?:\.\d+)?)% (above|below) estimates",
+            r"Earnings Surprise:[^.]*?reporting earnings (?:that are )?(\d+(?:\.\d+)?)% (above|below) (?:estimates|expectations)",
             page1_flat,
+            re.I,
+        ) or re.search(
+            r"In aggregate,\s*companies are reporting earnings that are (\d+(?:\.\d+)?)% (above|below) (?:estimates|expectations)",
+            flat,
             re.I,
         )
         if m_sup:
@@ -345,7 +480,7 @@ def _parse_metrics(page1_flat, flat):
 
 def _parse_targets(flat):
     m = re.search(
-        r"bottom-up target price for the S&P 500 is ([\d,]+(?:\.\d+)?),\s*which is (\d+(?:\.\d+)?)% (above|below) the closing price of ([\d,]+(?:\.\d+)?)",
+        r"bottom-up target price for the S&P 500 is ([\d,]+(?:\.\d+)?)(?:\s*\([^)]*\))?,\s*which is (\d+(?:\.\d+)?)% (above|below) the (?:\([^)]*\)\s+)?closing price of ([\d,]+(?:\.\d+)?)",
         flat,
         re.I,
     )
@@ -356,10 +491,11 @@ def _parse_targets(flat):
         "upsidePct": _signed(m.group(2), m.group(3)),
         "closingPrice": _round_num(m.group(4)),
     }
+    window = flat[m.end():m.end() + 700]
     m_sec = re.search(
-        r"At the sector level,\s*the\s+(.+?)\s+sectors?\s+(?:are|is)\s+expected to see the largest price increases.*?"
-        r"On the other hand,\s*the\s+(.+?)\s+sectors?\s+(?:are|is)\s+expected to see the smallest price increases",
-        flat,
+        r"At the sector level,\s*the\s+(.+?)\s+sectors?\s+(?:are|is)\s+expected to see the largest price increases?.*?"
+        r"On the other hand,\s*the\s+(.+?)\s+sectors?\s+(?:are|is)\s+expected to see the smallest price increases?",
+        window,
         re.I,
     )
     if m_sec:
@@ -370,7 +506,7 @@ def _parse_targets(flat):
 
 def _parse_ratings(flat):
     m = re.search(
-        r"there are ([\d,]+) ratings on stocks in the S&P 500\.\s*Of these(?: [\d,]+)? ratings,\s*"
+        r"there are ([\d,]+) ratings on stocks in the S&P 500(?:\s*\([^)]*\))?\.\s*Of these(?: [\d,]+)? ratings,\s*"
         r"(\d+(?:\.\d+)?)% are Buy ratings,\s*(\d+(?:\.\d+)?)% are Hold ratings,\s*and (\d+(?:\.\d+)?)% are Sell ratings",
         flat,
         re.I,
@@ -439,29 +575,35 @@ def _parse_forward_estimates(flat):
 
 def _parse_sectors(page1_flat, flat):
     sectors = {}
-    m_eg_lead = re.search(
-        r"Earnings Growth:[^.]*?\..*?double-digit growth,\s*led by the ([^.]+?) sectors?\.",
-        flat,
-        re.I,
-    )
-    if m_eg_lead:
-        sectors["earningsGrowthLeaders"] = _extract_sector_names(m_eg_lead.group(1))
+    m_eg_hdr = re.search(r"Earnings Growth:\s*-?\d+(?:\.\d+)?%", flat, re.I)
+    if m_eg_hdr:
+        window = flat[m_eg_hdr.end():m_eg_hdr.end() + 900]
+        m_eg_lead = re.search(
+            r"double-digit growth,\s*led by the ([^.]+?) sectors?\.",
+            window,
+            re.I,
+        )
+        if m_eg_lead:
+            sectors["earningsGrowthLeaders"] = _extract_sector_names(m_eg_lead.group(1))
     m_eg_dec = re.search(
-        r"On the other hand,\s*the ([^.]+?) sectors? (?:is|are) (?:the only sectors?\s+)?(?:projected|predicted) to report a year-over-year decline in earnings",
+        r"On the other hand,\s*the ([^.]+?) sectors? (?:is|are) (?:the only sectors?\s+)?(?:(?:projected|predicted) to report|reporting(?:\s*\(or have reported\))?) a year-over-year decline in earnings",
         flat,
         re.I,
     )
     if m_eg_dec:
         sectors["earningsDeclineSectors"] = _extract_sector_names(m_eg_dec.group(1))
-    m_rg_lead = re.search(
-        r"Revenue Growth:[^.]*?\..*?double-digit growth,\s*led by the ([^.]+?) sectors?\.",
-        flat,
-        re.I,
-    )
-    if m_rg_lead:
-        sectors["revenueGrowthLeaders"] = _extract_sector_names(m_rg_lead.group(1))
+    m_rg_hdr = re.search(r"Revenue Growth:\s*-?\d+(?:\.\d+)?%", flat, re.I)
+    if m_rg_hdr:
+        window = flat[m_rg_hdr.end():m_rg_hdr.end() + 900]
+        m_rg_lead = re.search(
+            r"double-digit growth,\s*led by the ([^.]+?) sectors?\.",
+            window,
+            re.I,
+        )
+        if m_rg_lead:
+            sectors["revenueGrowthLeaders"] = _extract_sector_names(m_rg_lead.group(1))
     m_rev_up = re.search(
-        r"Earnings Revisions:.*?\b(zero|no|one|two|three|four|five|six|seven|eight|nine|ten|eleven|\d+)\s+sectors?\s+are\s+expected\s+to\s+report\s+higher\s+earnings",
+        r"Earnings Revisions:.*?\b(zero|no|one|two|three|four|five|six|seven|eight|nine|ten|eleven|\d+)\s+sectors?\s+(?:are\s+)?(?:expected\s+to\s+report|reporting(?:\s*\(or\s+have\s+reported\))?)\s+higher\s+earnings",
         page1_flat,
         re.I,
     )
@@ -470,16 +612,33 @@ def _parse_sectors(page1_flat, flat):
     return sectors
 
 
-def _parse_topics(all_text):
+def _clean_topic_title(raw_title):
+    cleaned = re.sub(r"\s+", " ", raw_title).strip()
+    cleaned = cleaned.replace("\u201c", '"').replace("\u201d", '"')
+    cleaned = cleaned.replace("\u2018", "'").replace("\u2019", "'")
+    return cleaned
+
+
+def _parse_topics(pages):
     topics = []
     seen = set()
-    for idx_str, title in re.findall(r"Topic of the Week:\s*(\d+)\s*\n([^\n]+)", all_text):
-        clean_title = re.sub(r"\s+", " ", title).strip()
-        idx = int(idx_str)
-        if not clean_title or idx in seen:
+    for page in pages:
+        if "Table of Contents" in page:
             continue
-        seen.add(idx)
-        topics.append({"index": idx, "title": clean_title})
+        page_norm = re.sub(r"(\d)[ \t]*\n[ \t]*(st|nd|rd|th)[ \t]*\n[ \t]*", r"\1\2 ", page, flags=re.I)
+        for idx_str, title in re.findall(r"Topic of the Week:\s*(\d+)\s*\n([^\n]+)", page_norm):
+            clean_title = _clean_topic_title(title)
+            idx = int(idx_str)
+            if not clean_title or re.fullmatch(r"\d+", clean_title) or idx in seen:
+                continue
+            seen.add(idx)
+            topics.append({"index": idx, "title": clean_title})
+        for title in re.findall(r"Topic of the Week[ \t]*\n([^\n]+)", page_norm):
+            clean_title = _clean_topic_title(title)
+            if not clean_title or re.fullmatch(r"\d+", clean_title) or 1 in seen:
+                continue
+            seen.add(1)
+            topics.append({"index": 1, "title": clean_title})
     return topics
 
 
@@ -500,7 +659,7 @@ def factset_weekly_brief(pdf_bytes, final_url=""):
     ratings = _parse_ratings(flat)
     forward_estimates = _parse_forward_estimates(flat)
     sectors = _parse_sectors(page1_flat, flat)
-    topics = _parse_topics(all_text)
+    topics = _parse_topics(pages)
 
     m_notice = re.search(
         r"(The FactSet Earnings Insight report will not be published[^.]+\.(?:\s*The next edition[^.]+\.)?)",
@@ -541,3 +700,195 @@ def factset_weekly_brief(pdf_bytes, final_url=""):
     if topics:
         brief["topics"] = topics
     return brief
+
+
+def forward_pe_from_brief(brief):
+    """Extract the validated S&P 500 Forward P/E payload for valuation.json."""
+    if not isinstance(brief, dict):
+        raise ValueError("Invalid FactSet brief")
+    report_date = str(brief.get("reportDate") or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", report_date):
+        raise ValueError(f"Invalid FactSet reportDate: {report_date!r}")
+    val = brief.get("valuation")
+    if not isinstance(val, dict) or val.get("forwardPe") is None:
+        raise ValueError("Missing FactSet valuation.forwardPe")
+    fwd = float(val["forwardPe"])
+    if not (1.0 <= fwd <= 500.0):
+        raise ValueError(f"Forward P/E out of range: {fwd}")
+    result = {
+        "value": round(fwd, 2),
+        "asOf": report_date,
+        "source": "FactSet",
+        "basis": "S&P 500",
+        "url": brief.get("url") or FACTSET_EARNINGS_INSIGHT,
+    }
+    for src_key, dst_key in (("forwardAvg5y", "avg5y"), ("forwardAvg10y", "avg10y")):
+        if val.get(src_key) is not None:
+            result[dst_key] = round(float(val[src_key]), 2)
+    return result
+
+
+def download_pdf(url):
+    """Download a PDF without retrying HTTP 404 responses."""
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"})
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=20) as response:
+                data = response.read(10_000_000)
+                if not data.startswith(b"%PDF"):
+                    raise ValueError(f"Response is not a PDF: {url}")
+                return response.geturl(), data
+        except HTTPError as exc:
+            if exc.code == 404:
+                raise
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+
+
+def load_archive(path):
+    """Load existing reports from data/factset.json (supports legacy single-object schema)."""
+    p = Path(path)
+    if not p.exists():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    if isinstance(data.get("reports"), list):
+        return [r for r in data["reports"] if isinstance(r, dict) and r.get("reportDate") and isinstance(r.get("valuation"), dict)]
+    if data.get("reportDate") and isinstance(data.get("valuation"), dict):
+        legacy = {k: v for k, v in data.items() if k != "asOf"}
+        return [legacy]
+    return []
+
+
+def merge_reports(existing, incoming, *, max_reports=MAX_REPORTS):
+    """Merge weekly briefs by reportDate (incoming wins), newest first, capped to max_reports."""
+    by_date = {}
+    for item in existing:
+        if isinstance(item, dict) and item.get("reportDate") and isinstance(item.get("valuation"), dict):
+            by_date[item["reportDate"]] = item
+    for item in incoming:
+        if isinstance(item, dict) and item.get("reportDate") and isinstance(item.get("valuation"), dict):
+            by_date[item["reportDate"]] = item
+    ordered = [by_date[k] for k in sorted(by_date.keys(), reverse=True)]
+    return ordered[:max_reports]
+
+
+def _latest_friday(today_date=None):
+    cur = today_date or datetime.now(CN).date()
+    days_since_friday = (cur.weekday() - 4) % 7
+    return cur - timedelta(days=days_since_friday)
+
+
+def probe_historical_fridays(count, *, skip_dates=(), start_date=None, max_weeks_scan=None):
+    """Fetch up to `count` historical Friday FactSet Earnings Insight editions."""
+    if count <= 0:
+        return []
+    skip = set(skip_dates)
+    cur = start_date if isinstance(start_date, date) else _latest_friday()
+    limit = max_weeks_scan if max_weeks_scan is not None else max(count * 2, count + 10)
+    found = []
+    for _ in range(limit):
+        if len(found) >= count:
+            break
+        iso = cur.strftime("%Y-%m-%d")
+        if iso not in skip:
+            tag = cur.strftime("%m%d%y")
+            pdf_result = None
+            for suffix in ("A.pdf", ".pdf"):
+                url = f"{FACTSET_ARCHIVE_BASE}EarningsInsight_{tag}{suffix}"
+                try:
+                    pdf_result = download_pdf(url)
+                    break
+                except HTTPError as exc:
+                    if exc.code == 404:
+                        continue
+                    print(f"::warning::FactSet probe {url}: {exc}", file=sys.stderr)
+                    break
+                except (OSError, ValueError) as exc:
+                    print(f"::warning::FactSet probe {url}: {exc}", file=sys.stderr)
+                    break
+            if pdf_result:
+                final_url, pdf_bytes = pdf_result
+                try:
+                    brief = factset_weekly_brief(pdf_bytes, final_url)
+                except (ValueError, KeyError, TypeError, AttributeError, zlib.error) as exc:
+                    print(f"::warning::FactSet parse {iso}: {exc}", file=sys.stderr)
+                else:
+                    if brief["reportDate"] not in skip:
+                        skip.add(brief["reportDate"])
+                        found.append(brief)
+        cur -= timedelta(days=7)
+    return found
+
+
+def update_archive(output_path=ROOT / "data" / "factset.json", *, backfill=0, max_reports=MAX_REPORTS, now=None):
+    """Fetch the latest FactSet weekly brief (and optional historical Fridays) and save atomically."""
+    output_path = Path(output_path)
+    existing = load_archive(output_path)
+    has_archive_schema = False
+    if output_path.exists():
+        try:
+            on_disk = json.loads(output_path.read_text(encoding="utf-8"))
+            has_archive_schema = isinstance(on_disk, dict) and isinstance(on_disk.get("reports"), list)
+        except (OSError, ValueError):
+            has_archive_schema = False
+
+    final_url, pdf_bytes = download_pdf(FACTSET_EARNINGS_INSIGHT)
+    latest = factset_weekly_brief(pdf_bytes, final_url)
+    incoming = [latest]
+
+    if backfill > 0:
+        older = probe_historical_fridays(
+            max(0, backfill - 1),
+            skip_dates={latest["reportDate"]},
+        )
+        incoming.extend(older)
+
+    merged = merge_reports(existing, incoming, max_reports=max_reports)
+    if not merged:
+        raise ValueError("No valid FactSet reports available")
+
+    if output_path.exists() and has_archive_schema and merged == existing:
+        print(f"FactSet archive unchanged: latest={merged[0]['reportDate']}, total={len(merged)}")
+        return 0
+
+    ts = (now or datetime.now(CN)).isoformat(timespec="seconds")
+    snapshot = {
+        "asOf": ts,
+        "source": "FactSet Earnings Insight",
+        "url": FACTSET_EARNINGS_INSIGHT,
+        "cadence": "weekly",
+        "maxReports": max_reports,
+        "reports": merged,
+    }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = output_path.with_suffix(".tmp")
+    tmp.write_text(
+        json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    tmp.replace(output_path)
+    print(f"Updated {output_path}: latest={merged[0]['reportDate']}, total={len(merged)}")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Fetch weekly FactSet Earnings Insight brief archive.")
+    parser.add_argument("--backfill", type=int, default=0, help="Historical Friday editions to backfill (0 = latest only).")
+    parser.add_argument("--max-reports", type=int, default=MAX_REPORTS, help="Maximum reports retained in archive.")
+    parser.add_argument("--output", type=Path, default=ROOT / "data" / "factset.json", help="Output JSON archive path.")
+    args = parser.parse_args(argv)
+    return update_archive(args.output, backfill=max(0, args.backfill), max_reports=max(1, args.max_reports))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

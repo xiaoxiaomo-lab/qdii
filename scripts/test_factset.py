@@ -1,11 +1,19 @@
+import json
+import tempfile
 import unittest
 import zlib
+from pathlib import Path
 from unittest.mock import patch
 
-from factset import factset_weekly_brief
+from factset import (
+    factset_weekly_brief,
+    forward_pe_from_brief,
+    load_archive,
+    merge_reports,
+    update_archive,
+)
 from valuation import (
     DANJUAN_PE_HISTORY,
-    FACTSET_EARNINGS_INSIGHT,
     INVESCO_QQQ_API,
     SSGA_DIA_URL,
     VANGUARD_VOO_ADVISORS,
@@ -31,6 +39,52 @@ def _make_pdf(*pages):
         chunks.append(b"\nendstream\n")
     chunks.append(b"%%EOF")
     return b"".join(chunks)
+
+
+def _make_cmap_pdf():
+    cmap_txt = (
+        "/CIDInit /ProcSet findresource begin\n"
+        "begincmap\n"
+        "1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
+        "4 beginbfchar\n"
+        "<00B3> <201C>\n"
+        "<00B4> <201D>\n"
+        "<0003> <0020>\n"
+        "<001A> <0037>\n"
+        "endbfchar\n"
+        "1 beginbfrange\n"
+        "<0030> <0030> <004D>\n"
+        "endbfrange\n"
+        "3 beginbfchar\n"
+        "<0044> <0061>\n"
+        "<004A> <0067>\n"
+        "<0035> <0052>\n"
+        "endbfchar\n"
+        "endcmap\n"
+    )
+    cmap_stream = zlib.compress(cmap_txt.encode("latin1"))
+    page_ops = "\n".join([
+        "BT",
+        "/F1 10 Tf 1 0 0 1 40 760 Tm [(EARNINGS INSIGHT)] TJ",
+        "/F1 10 Tf 1 0 0 1 40 740 Tm [(November 20, 2026)] TJ",
+        "/F1 10 Tf 1 0 0 1 40 720 Tm [(Valuation: The forward 12-month P/E ratio for the S&P 500 is 17.1.)] TJ",
+        "/F1 10 Tf 1 0 0 1 40 690 Tm [(Topic of the Week)] TJ",
+        "/F6 12 Tf 1 0 0 1 40 672 Tm [<00B300300044004A0003001A00B400030035>] TJ",
+        "/F1 12 Tf 1 0 0 1 120 672 Tm [(eported Lower Earnings Growth Than Other 493)] TJ",
+        "ET",
+    ])
+    page_stream = zlib.compress(page_ops.encode("latin1"))
+    return (
+        b"%PDF-1.4\n"
+        b"1 0 obj<</Type/Font/Subtype/Type0/ToUnicode 2 0 R>>\nendobj\n"
+        + f"2 0 obj<</Length {len(cmap_stream)}>>stream\n".encode("latin1")
+        + cmap_stream
+        + b"\nendstream\nendobj\n"
+        b"3 0 obj<</Resources<</Font<</F6 1 0 R>>>>>>\nendobj\n"
+        + f"4 0 obj<</Length {len(page_stream)}>>stream\n".encode("latin1")
+        + page_stream
+        + b"\nendstream\nendobj\n%%EOF"
+    )
 
 
 class FactSetBriefTests(unittest.TestCase):
@@ -162,29 +216,59 @@ class FactSetBriefTests(unittest.TestCase):
         self.assertEqual(brief["sectors"]["epsRevisionUpCount"], 3)
         self.assertEqual(len(brief["topics"]), 2)
 
-    def test_active_season_scorecard_and_declines(self):
+    def test_active_season_scorecard_and_parentheticals(self):
         season_pdf = _make_pdf(
             [
                 "EARNINGS INSIGHT",
-                "May 1, 2026",
-                "Earnings Scorecard: For Q1 2026 (with 72% of S&P 500 companies reporting actual results), 78% of S&P 500 companies have reported a positive EPS surprise and 66% of S&P 500 companies have reported a positive revenue surprise.",
-                "Earnings Surprise: For Q1 2026, companies are reporting earnings that are 8.4% above estimates.",
-                "Valuation: The forward 12-month P/E ratio for the S&P 500 is 19.5.",
+                "October 2, 2026",
+                "Earnings Scorecard: For Q3 2026 (with 91% of S&P 500 companies reporting actual results), 84% of S&P 500 companies have reported a positive EPS surprise and 74% of S&P 500 companies has reported a positive revenue surprise.",
+                "Earnings Revisions: On June 30, Q3 was 29.1%. Ten sectors are reporting (or have reported) higher earnings today.",
+                "Valuation: The forward 12-month P/E ratio for the S&P 500 is 19.0.",
+            ],
+            [
+                "EARNINGS INSIGHT",
+                "Table of Contents",
+                "Topic of the Week",
+                "3",
+            ],
+            [
+                "EARNINGS INSIGHT",
+                "Topic of the Week",
+                "S&P 500 Reporting Second-Highest Net Profit Margin",
+                "In aggregate, companies are reporting earnings that are 3.1% above expectations.",
+                "Earnings Growth: 31.9%",
+                "The blended (year-over-year) earnings growth rate for Q3 2026 is 31.9%. If 31.9% is the actual growth rate, it marks a streak. Another sentence here. Three sectors are reporting double-digit growth, led by the Energy, Information Technology, and Materials sectors. On the other hand, the Health Care sector is the only sector reporting a year-over-year decline in earnings.",
                 "For Q2 2026, analysts are projecting earnings decline of 3.2% and revenue decline of 1.5%.",
-                "The bottom-up target price for the S&P 500 is 5,400.00, which is 2.4% below the closing price of 5,532.80.",
-            ]
+                "The bottom-up target price for the S&P 500 is 9,280.66 (based on Wednesday's estimated target prices), which is 21.3% above the (Wednesday) closing price of 7,651.54.",
+                "Overall, there are 13,120 ratings on stocks in the S&P 500 (as of Wednesday). Of these 13,120 ratings, 59.9% are Buy ratings, 35.4% are Hold ratings, and 4.7% are Sell ratings.",
+            ],
         )
         brief = factset_weekly_brief(season_pdf)
-        self.assertEqual(brief["reportDate"], "2026-05-01")
-        self.assertEqual(brief["quarter"], "Q1 2026")
+        self.assertEqual(brief["reportDate"], "2026-10-02")
+        self.assertEqual(brief["quarter"], "Q3 2026")
         sc = brief["metrics"]["scorecard"]
-        self.assertEqual(sc["reportedPct"], 72)
-        self.assertEqual(sc["epsBeatPct"], 78)
-        self.assertEqual(sc["revBeatPct"], 66)
-        self.assertEqual(sc["epsSurprisePct"], 8.4)
+        self.assertEqual(sc["reportedPct"], 91)
+        self.assertEqual(sc["epsBeatPct"], 84)
+        self.assertEqual(sc["revBeatPct"], 74)
+        self.assertEqual(sc["epsSurprisePct"], 3.1)
         self.assertEqual(brief["forwardEstimates"][0]["earnings"], -3.2)
         self.assertEqual(brief["forwardEstimates"][0]["revenue"], -1.5)
-        self.assertEqual(brief["targets"]["upsidePct"], -2.4)
+        self.assertEqual(brief["targets"]["targetPrice"], 9280.66)
+        self.assertEqual(brief["targets"]["closingPrice"], 7651.54)
+        self.assertEqual(brief["ratings"]["total"], 13120)
+        self.assertEqual(brief["sectors"]["epsRevisionUpCount"], 10)
+        self.assertEqual(brief["sectors"]["earningsGrowthLeaders"], ["Energy", "Information Technology", "Materials"])
+        self.assertEqual(brief["sectors"]["earningsDeclineSectors"], ["Health Care"])
+        self.assertEqual(brief["topics"], [{"index": 1, "title": "S&P 500 Reporting Second-Highest Net Profit Margin"}])
+
+    def test_cmap_hex_topic_decoding(self):
+        brief = factset_weekly_brief(_make_cmap_pdf())
+        self.assertEqual(brief["reportDate"], "2026-11-20")
+        self.assertEqual(brief["valuation"]["forwardPe"], 17.1)
+        self.assertEqual(
+            brief["topics"],
+            [{"index": 1, "title": '"Mag 7" Reported Lower Earnings Growth Than Other 493'}],
+        )
 
     def test_minimal_and_invalid_pdfs(self):
         minimal = _make_pdf(
@@ -204,11 +288,76 @@ class FactSetBriefTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 factset_weekly_brief(bad)
 
+    def test_merge_reports_and_update_archive_unchanged_skip(self):
+        r1 = {"reportDate": "2026-12-04", "valuation": {"forwardPe": 17.5}}
+        r2_old = {"reportDate": "2026-12-18", "valuation": {"forwardPe": 16.8}}
+        r2_rev = {"reportDate": "2026-12-18", "valuation": {"forwardPe": 16.9, "forwardAvg5y": 19.7}}
+        r3 = {"reportDate": "2026-12-11", "valuation": {"forwardPe": 16.6}}
+
+        merged = merge_reports([r1, r2_old], [r3, r2_rev], max_reports=2)
+        self.assertEqual([r["reportDate"] for r in merged], ["2026-12-18", "2026-12-11"])
+        self.assertEqual(merged[0]["valuation"]["forwardPe"], 16.9)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out = Path(tmpdir) / "factset.json"
+            with patch("factset.download_pdf", return_value=("https://advantage.factset.com/EarningsInsight_121826A.pdf", self.full_pre_earnings_pdf)):
+                rc1 = update_archive(out, backfill=0)
+            self.assertEqual(rc1, 0)
+            raw1 = out.read_text(encoding="utf-8")
+            data1 = json.loads(raw1)
+            self.assertEqual(len(data1["reports"]), 1)
+            self.assertEqual(data1["reports"][0]["reportDate"], "2026-12-18")
+            self.assertEqual(load_archive(out)[0]["valuation"]["forwardPe"], 16.9)
+
+            # Same report on a holiday Friday must skip rewriting the archive file
+            with patch("factset.download_pdf", return_value=("https://advantage.factset.com/EarningsInsight_121826A.pdf", self.full_pre_earnings_pdf)), \
+                 patch("builtins.print") as mock_print:
+                rc2 = update_archive(out, backfill=0)
+            self.assertEqual(rc2, 0)
+            self.assertEqual(out.read_text(encoding="utf-8"), raw1)
+            self.assertIn("unchanged", mock_print.call_args[0][0])
+
+            # Legacy single-object JSON should load seamlessly via load_archive
+            legacy_path = Path(tmpdir) / "legacy.json"
+            legacy_path.write_text(json.dumps({"asOf": "2026-12-25T17:00:00+08:00", **r2_rev}), encoding="utf-8")
+            legacy_loaded = load_archive(legacy_path)
+            self.assertEqual(len(legacy_loaded), 1)
+            self.assertNotIn("asOf", legacy_loaded[0])
+            self.assertEqual(forward_pe_from_brief(legacy_loaded[0])["value"], 16.9)
+
+    def test_collect_reuses_factset_archive_without_downloading(self):
+        def fake_json(url):
+            if url in (INVESCO_QQQ_API, DANJUAN_PE_HISTORY.format(code="NDX"), DANJUAN_PE_HISTORY.format(code="SP500")):
+                raise OSError("skip")
+            raise AssertionError(url)
+
+        def fake_text(url):
+            if url in (VANGUARD_VOO_ADVISORS, VANGUARD_VOO_INVESTOR, SSGA_DIA_URL, WORLDPERATIO_DOW_URL):
+                raise OSError("skip")
+            raise AssertionError(url)
+
+        archive_reports = [
+            {
+                "reportDate": "2026-12-18",
+                "url": "https://advantage.factset.com/earningsinsight",
+                "valuation": {"forwardPe": 16.9, "forwardAvg5y": 19.7, "forwardAvg10y": 19.1},
+            }
+        ]
+        with patch("sys.stderr"), \
+             patch("valuation.download_json", side_effect=fake_json), \
+             patch("valuation.download_text", side_effect=fake_text), \
+             patch("valuation.download_bytes") as dl:
+            payload, fresh = collect(None, factset_reports=archive_reports)
+
+        self.assertEqual(dl.call_count, 0)
+        self.assertEqual(fresh, 1)
+        self.assertEqual(payload["etf"]["sp"]["forward"]["value"], 16.9)
+        self.assertEqual(payload["etf"]["sp"]["forward"]["asOf"], "2026-12-18")
+        self.assertEqual(payload["etf"]["sp"]["forward"]["avg5y"], 19.7)
+
     def test_collect_populates_factset_out_single_download(self):
         def fake_json(url):
-            if url == INVESCO_QQQ_API:
-                raise OSError("skip")
-            if url == DANJUAN_PE_HISTORY.format(code="NDX") or url == DANJUAN_PE_HISTORY.format(code="SP500"):
+            if url in (INVESCO_QQQ_API, DANJUAN_PE_HISTORY.format(code="NDX"), DANJUAN_PE_HISTORY.format(code="SP500")):
                 raise OSError("skip")
             raise AssertionError(url)
 
@@ -218,7 +367,8 @@ class FactSetBriefTests(unittest.TestCase):
             raise AssertionError(url)
 
         factset_out = {}
-        with patch("valuation.download_json", side_effect=fake_json), \
+        with patch("sys.stderr"), \
+             patch("valuation.download_json", side_effect=fake_json), \
              patch("valuation.download_text", side_effect=fake_text), \
              patch("valuation.download_bytes", return_value=("https://advantage.factset.com/EarningsInsight_121826A.pdf", self.full_pre_earnings_pdf)) as dl:
             payload, fresh = collect(None, factset_out=factset_out)

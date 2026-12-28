@@ -1,0 +1,50 @@
+name: FactSet Weekly Brief
+on:
+  schedule:
+    # UTC Saturday 00:05 = Beijing Saturday 08:05 (US Friday evening after FactSet release,
+    # 18 minutes before Saturday's QDII Pages build).
+    - cron: '5 0 * * 6'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: 'Historical Fridays to backfill (0 = latest weekly edition only)'
+        required: false
+        default: '0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: factset-weekly
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check FactSet parser
+        run: python3 -m unittest scripts/test_factset.py
+      - name: Fetch latest weekly FactSet Earnings Insight
+        env:
+          BACKFILL: ${{ inputs.backfill || '0' }}
+        run: |
+          if [[ "$BACKFILL" =~ ^[0-9]+$ ]] && [ "$BACKFILL" -gt 0 ]; then
+            python3 scripts/factset.py --backfill "$BACKFILL"
+          else
+            python3 scripts/factset.py
+          fi
+      - name: Commit weekly archive if changed
+        run: |
+          if git diff --quiet -- data/factset.json; then
+            echo "No new FactSet edition; skipping commit."
+            exit 0
+          fi
+          latest=$(python3 -c 'import json; d=json.load(open("data/factset.json")); print(d["reports"][0]["reportDate"])')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/factset.json
+          git commit -m "更新 FactSet 周报简报 (${latest})"
+          git push origin HEAD:main
