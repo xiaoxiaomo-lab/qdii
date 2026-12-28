@@ -1641,15 +1641,17 @@ function drawBriefChart(){
     return `<path d="M${left} ${yy}H${right}" stroke="var(--grid)"/><text x="${left-5}" y="${(yAt(v)+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--sub)">${esc(metric.tick(v))}</text>`;
   }).join('');
 
-  const refSvg=ref?`<line x1="${left}" x2="${right}" y1="${yAt(ref.value).toFixed(1)}" y2="${yAt(ref.value).toFixed(1)}" stroke="var(--sub)" stroke-width="1.2" stroke-dasharray="4 4" opacity=".65"/><text x="${right-2}" y="${Math.max(12,yAt(ref.value)-4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--sub)">${esc(ref.label)}</text>`:'';
+  const refSvg=ref?`<line x1="${left}" x2="${right}" y1="${yAt(ref.value).toFixed(1)}" y2="${yAt(ref.value).toFixed(1)}" stroke="var(--sub)" stroke-width="1.2" stroke-dasharray="4 4" opacity=".65"/>`:'';
+  const refLbl=ref?`<text x="${(left+4).toFixed(1)}" y="${Math.max(12,yAt(ref.value)-5).toFixed(1)}" text-anchor="start" font-size="9.5" fill="var(--sub)" paint-order="stroke" stroke="var(--paper)" stroke-width="3" stroke-linejoin="round">${esc(ref.label)}</text>`:'';
 
-  let qMarks='';
+  let qMarks='',qLbls='';
   for(let i=1;i<n;i++){
     const pq=chron[i-1].metrics?.earningsGrowth?.quarter||chron[i-1].quarter;
     const cq=chron[i].metrics?.earningsGrowth?.quarter||chron[i].quarter;
     if(pq&&cq&&pq!==cq){
       const bx=(left+step*i).toFixed(1);
-      qMarks+=`<line x1="${bx}" x2="${bx}" y1="${top-2}" y2="${bottom}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${Math.min(right-24,Number(bx)+3).toFixed(1)}" y="${(top+9).toFixed(1)}" font-size="9.5" fill="var(--sub)">${esc(cq)}</text>`;
+      qMarks+=`<line x1="${bx}" x2="${bx}" y1="${top-2}" y2="${bottom}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+      qLbls+=`<text x="${Math.min(right-2,Number(bx)+3).toFixed(1)}" y="${(top-7).toFixed(1)}" text-anchor="${Number(bx)+42>right?'end':'start'}" font-size="9.5" fill="var(--sub)" paint-order="stroke" stroke="var(--paper)" stroke-width="3" stroke-linejoin="round">${esc(cq)}</text>`;
     }
   }
 
@@ -1687,14 +1689,14 @@ function drawBriefChart(){
       ?`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8.5" fill="${metric.color}" opacity=".18"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${metric.color}" stroke="var(--paper)" stroke-width="2"/>`
       :`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.4" fill="var(--paper)" stroke="${metric.color}" stroke-width="1.8"/>`):'';
     const lblX=Math.min(right-22,Math.max(left+22,cx)).toFixed(1);
-    const valLbl=isSel&&hasVal?`<text x="${lblX}" y="${Math.max(13,cy-10).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${metric.color}">${esc(metric.fmt(val))}</text>`:'';
+    const valLbl=isSel&&hasVal?`<text x="${lblX}" y="${Math.max(13,cy-10).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${metric.color}" paint-order="stroke" stroke="var(--paper)" stroke-width="3" stroke-linejoin="round">${esc(metric.fmt(val))}</text>`:'';
     const xLbl=tickSet.has(i)?`<text x="${Math.min(right-14,Math.max(left+14,cx)).toFixed(1)}" y="${h-7}" text-anchor="middle" font-size="10" font-weight="${isSel?'700':'400'}" fill="${isSel?'var(--blue)':'var(--sub)'}">${esc(d.reportDate.slice(5))}</text>`:'';
     return `<g class="bc-col${isSel?' sel':''}" data-date="${esc(d.reportDate)}" role="button" tabindex="0" aria-pressed="${isSel}" aria-label="${esc(d.reportDate)} ${esc(metric.label)} ${esc(metric.fmt(val))}"><rect class="bc-band" x="${bandX}" y="${top-4}" width="${bandW}" height="${(bottom-top+6).toFixed(1)}" rx="5"/>${guide}${dot}${valLbl}${xLbl}</g>`;
   }).join('');
 
   host.innerHTML=`<svg class="brief-svg" width="${w}" height="${h}" style="height:${h}px" viewBox="0 0 ${w} ${h}" role="group" aria-label="FactSet 周度${esc(metric.label)}趋势图">
     <defs><linearGradient id="briefAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${metric.color}" stop-opacity=".2"/><stop offset="100%" stop-color="${metric.color}" stop-opacity="0"/></linearGradient></defs>
-    ${gridLines}${refSvg}${qMarks}${areaSvg}${lineSvg}${colsSvg}
+    ${gridLines}${refSvg}${qMarks}${areaSvg}${lineSvg}${colsSvg}<g pointer-events="none">${refLbl}${qLbls}</g>
   </svg>`;
 
   const svg=host.querySelector('svg');
