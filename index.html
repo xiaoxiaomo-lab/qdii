@@ -1483,7 +1483,7 @@ const briefMetrics={
   pe:{key:'pe',label:'前瞻 PE',color:'var(--blue)',value:d=>d?.valuation?.forwardPe,fmt:v=>valid(v)?fixed(v,1)+'x':'—',tick:v=>fixed(v,1),ref:(chron,sel)=>valid(sel?.valuation?.forwardAvg10y)?{value:sel.valuation.forwardAvg10y,label:'10年均值 '+fixed(sel.valuation.forwardAvg10y,1)}:null},
   eg:{key:'eg',label:'盈利',color:'var(--red)',value:d=>d?.metrics?.earningsGrowth?.value,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'},
   rg:{key:'rg',label:'营收',color:'var(--green)',value:d=>d?.metrics?.revenueGrowth?.value,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'},
-  up:{key:'up',label:'空间',color:'var(--gold)',value:d=>d?.targets?.upsidePct,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'}
+  up:{key:'up',label:'目标涨幅',color:'var(--gold)',value:d=>d?.targets?.upsidePct,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'}
 };
 function normalizeFactsetData(data){
   if(!data||typeof data!=='object')return null;
@@ -1533,7 +1533,7 @@ function briefReadoutHtml(d,isLatest){
   const pct1=v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—';
   const fpe=d?.valuation?.forwardPe,eg=d?.metrics?.earningsGrowth?.value,rg=d?.metrics?.revenueGrowth?.value,up=d?.targets?.upsidePct;
   const globalLatest=isLatest||d?.reportDate===briefArchive?.reports?.[0]?.reportDate;
-  return `<span><b>${esc(d.reportDate)}</b>${globalLatest?' · 最新':''} · ${esc(briefPhaseLabel(d))} · PE <b style="color:var(--blue)">${valid(fpe)?fixed(fpe,1)+'x':'—'}</b> · 盈利 <b class="${tone(eg)}">${pct1(eg)}</b> · 营收 <b class="${tone(rg)}">${pct1(rg)}</b> · 空间 <b class="${tone(up)}">${pct1(up)}</b></span><span class="brief-chart-hint">点击周节点切换简报</span>`;
+  return `<span><b>${esc(d.reportDate)}</b>${globalLatest?' · 最新':''} · ${esc(briefPhaseLabel(d))} · PE <b style="color:var(--blue)">${valid(fpe)?fixed(fpe,1)+'x':'—'}</b> · 盈利 <b class="${tone(eg)}">${pct1(eg)}</b> · 营收 <b class="${tone(rg)}">${pct1(rg)}</b> · <span title="相对12个月自下而上目标价的隐含涨跌幅">目标涨幅</span> <b class="${tone(up)}">${pct1(up)}</b></span><span class="brief-chart-hint">点击周节点切换简报</span>`;
 }
 function renderSectorChips(list,label,fmt){
   if(!Array.isArray(list)||!list.length)return '';
@@ -1559,7 +1559,7 @@ function renderBriefDetail(d,{isLatest=false}={}){
   const targetCard=t?`<div class="box"><h3>12 个月目标价</h3>
     <div class="brief-big"><b>${num2(t.targetPrice)}</b><span class="brief-pill ${tone(t.upsidePct)}">${pct1(t.upsidePct)}</span></div>
     <div class="brief-sub">相对收盘 ${num2(t.closingPrice)}（自下而上汇总）</div>
-    <div class="brief-kv">${renderSectorChips(t.topUpsideSectors,'空间居前',v=>pct1(v))}${renderSectorChips(t.bottomUpsideSectors,'空间居后',v=>pct1(v))}</div></div>`:'';
+    <div class="brief-kv">${renderSectorChips(t.topUpsideSectors,'涨幅居前',v=>pct1(v))}${renderSectorChips(t.bottomUpsideSectors,'涨幅居后',v=>pct1(v))}</div></div>`:'';
   const ratingCard=r?`<div class="box"><h3>分析师评级分布</h3>
     <div class="brief-sub">共 ${valid(r.total)?r.total.toLocaleString('en-US'):'—'} 条评级${valid(r.buyAvg5y)?` · 买入 5 年均值 ${fixed(r.buyAvg5y,1)}%`:''}</div>
     <div class="rating-bar" role="img" aria-label="买入 ${r.buyPct}% 持有 ${r.holdPct}% 卖出 ${r.sellPct}%">
