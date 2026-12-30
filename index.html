@@ -53,6 +53,7 @@ h2{font-size:15px;font-weight:750} h3{font-size:13px;font-weight:700}
 nav#pages{margin-top:7px;gap:4px;border-top:1px solid var(--grid);padding-top:1px}
 nav#pages button{background:transparent;border:none;border-bottom:2.5px solid transparent;border-radius:0;padding:7px 4px;font-size:13px;color:var(--sub);font-weight:500}
 nav#pages button[aria-pressed="true"]{background:transparent;color:var(--blue);border-bottom-color:var(--blue);font-weight:700}
+nav#pages .tab-sub{font-size:11px;font-weight:500;opacity:.85;margin-left:1px;line-height:1}
 .market-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 14px 6px}
 .groups{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;margin:0}
 .groups button{font-size:11.5px;padding:4px 10px;border-radius:999px}
@@ -229,8 +230,8 @@ dialog{color:var(--ink);background:var(--paper);padding:16px;border:none;box-sha
 dialog::backdrop{background:#11182770}dialog h2{font-size:16px}
 dialog .note{padding:6px 0}
 dialog .tools{margin:10px 0}
-.brief-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px}
-.brief-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.brief-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:6px 10px;margin-bottom:8px}
+.brief-title{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;min-width:0}
 .brief-title h2{font-size:15px;font-weight:750}
 .brief-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--edge);color:var(--blue);text-decoration:none;white-space:nowrap}
 .brief-link:hover{background:var(--tint);text-decoration:none}
@@ -304,7 +305,7 @@ dialog .tools{margin:10px 0}
 .brief-svg .bc-col:focus-visible .bc-band{opacity:1}
 .brief-svg .bc-col.sel .bc-band{opacity:.75}
 @media(hover:hover){.brief-svg .bc-col:hover .bc-band{opacity:.55}}
-@media(max-width:480px){.brief-chart-card{padding:10px 10px 8px}.brief-chart-hint{display:none}.brief-chart-readout{font-size:11px;padding:5px 7px}}
+@media(max-width:480px){.brief-head{align-items:flex-start}.brief-chart-card{padding:10px 10px 8px}.brief-chart-hint{display:none}.brief-chart-readout{font-size:11px;padding:5px 7px}}
 .close{font-size:21px;color:var(--sub);padding:0 5px}
 .primary{width:100%;background:#3c68d9;color:white;font-weight:600;border:none;font-size:14px;padding:10px;margin-top:12px}
 .danger{color:var(--red)}
@@ -313,6 +314,7 @@ dialog .tools{margin:10px 0}
 #notice{position:fixed;bottom:24px;width:max-content;max-width:94vw;left:50%;transform:translateX(-50%);color:var(--paper);background:var(--ink);padding:10px 16px;border-radius:9px;z-index:10}
 @media(hover:hover){button:not(:disabled):hover{border-color:var(--edge);color:var(--blue)}nav#pages button:not(:disabled):hover{border-color:transparent}nav#pages button[aria-pressed="true"]:hover{border-bottom-color:var(--blue)}tr:hover td{background:var(--tint)}}
 @media(max-width:600px){
+  nav#pages button{flex:1 0 auto}
   .market-bar{flex-direction:column;align-items:stretch;gap:6px}
   .search-box{flex:none;width:100%}
   .groups{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-right:20px;-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 20px),transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 20px),transparent 100%)}
@@ -384,7 +386,7 @@ dialog .tools{margin:10px 0}
     </div>
     <nav class="tabs" id="pages" aria-label="主要功能">
       <button data-view="market">场内溢价</button><button data-view="quota">场外额度</button>
-      <button data-view="mood">市场情绪</button><button data-view="brief">FactSet 周报</button>
+      <button data-view="mood">市场情绪</button><button data-view="brief">FactSet 周报<span class="tab-sub">(标普500)</span></button>
     </nav>
   </div>
 </header>
@@ -1809,7 +1811,7 @@ async function renderBrief(){
   const asOf=archive.asOf?archive.asOf.slice(0,16).replace('T',' ')+'（北京）':'';
   const yearButtons=yrs.map(y=>`<button type="button" data-byear="${esc(y)}" aria-pressed="${briefYear===y}">${esc(y)}年</button>`).join('');
   const metricButtons=Object.values(briefMetrics).map(m=>`<button type="button" data-bmetric="${m.key}" aria-pressed="${briefMetric===m.key}">${m.label}</button>`).join('');
-  host.innerHTML=`<div class="brief-head"><div class="brief-title"><h2>FactSet 盈利周报</h2><span class="val-date">每周更新 · 共 ${reports.length} 期</span></div><a class="brief-link" href="${esc(siteUrl)}" target="_blank" rel="noopener">官网 ↗</a></div>
+  host.innerHTML=`<div class="brief-head"><div class="brief-title"><h2>FactSet 盈利周报（标普500）</h2><span class="val-date">每周更新 · 共 ${reports.length} 期</span></div><a class="brief-link" href="${esc(siteUrl)}" target="_blank" rel="noopener">官网 ↗</a></div>
     <div class="box brief-chart-card">
       <div class="brief-year-bar">
         <div class="seg-years" id="briefYearSeg" role="group" aria-label="按年份查询">${yearButtons}</div>
