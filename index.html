@@ -1491,10 +1491,18 @@ const safeUrl=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
 let factsetPromise=null,briefToken=0,briefArchive=null,briefYear=null,briefSelectedDate=null,briefMetric='pe',briefScrubbing=false,briefLastW=0;
 const briefYears=reports=>[...new Set((reports||[]).map(r=>String(r.reportDate||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort((a,b)=>b.localeCompare(a));
 const briefYearChron=year=>(briefArchive?.reports||[]).filter(r=>String(r.reportDate||'').startsWith(year+'-')).reverse();
+const briefQuarterKey=q=>{const m=String(q||'').match(/^Q([1-4])\s+(\d{4})$/i);return m?+m[2]*4+ +m[1]:0};
+function briefMetricQuarter(d){
+  const m=d?.metrics;
+  const eq=m?.earningsGrowth?.quarter||'',rq=m?.revenueGrowth?.quarter||'';
+  const ek=briefQuarterKey(eq),rk=briefQuarterKey(rq);
+  if(ek||rk)return ek>=rk?eq:rq;
+  return d?.quarter||'';
+}
 const briefMetrics={
   pe:{key:'pe',label:'前瞻 PE',color:'var(--blue)',value:d=>d?.valuation?.forwardPe,fmt:v=>valid(v)?fixed(v,1)+'x':'—',tick:v=>fixed(v,1),ref:(chron,sel)=>valid(sel?.valuation?.forwardAvg10y)?{value:sel.valuation.forwardAvg10y,label:'10年均值 '+fixed(sel.valuation.forwardAvg10y,1)}:null},
-  eg:{key:'eg',label:'盈利',color:'var(--red)',value:d=>d?.metrics?.earningsGrowth?.value,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'},
-  rg:{key:'rg',label:'营收',color:'var(--green)',value:d=>d?.metrics?.revenueGrowth?.value,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'},
+  eg:{key:'eg',label:'盈利',color:'var(--red)',byQuarter:true,value:d=>d?.metrics?.earningsGrowth?.value,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'},
+  rg:{key:'rg',label:'营收',color:'var(--green)',byQuarter:true,value:d=>d?.metrics?.revenueGrowth?.value,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'},
   up:{key:'up',label:'目标涨幅',color:'var(--gold)',value:d=>d?.targets?.upsidePct,fmt:v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—',tick:v=>fixed(v,1)+'%'}
 };
 function normalizeFactsetData(data){
@@ -1534,12 +1542,21 @@ function formatBriefNotice(raw){
   return raw;
 }
 function briefPhaseLabel(d){
-  const q=d?.quarter||'';
-  if(valid(d?.metrics?.scorecard?.reportedPct))return `${q||'当季'} · 已披露 ${d.metrics.scorecard.reportedPct}%`;
+  const mq=briefMetricQuarter(d);
+  const sc=d?.metrics?.scorecard;
   const basisMap={estimated:'季前预期',blended:'财报季混合',actual:'实际终值'};
-  const basis=d?.metrics?.earningsGrowth?.basis;
-  if(basis)return `${q||'当季'} · ${basisMap[basis]||'周报'}`;
-  return `${q||'标普 500'} · 周报`;
+  const basis=d?.metrics?.earningsGrowth?.basis||d?.metrics?.revenueGrowth?.basis;
+  if(valid(sc?.reportedPct)){
+    const scQ=sc.quarter||d?.quarter||'';
+    if(!mq||!scQ||briefQuarterKey(mq)===briefQuarterKey(scQ)){
+      return `${mq||scQ||'当季'} · 已披露 ${sc.reportedPct}%`;
+    }
+    const sameYr=mq.slice(-4)===scQ.slice(-4);
+    const scShort=sameYr?scQ.replace(/\s+\d{4}$/,''):scQ;
+    return `${mq} · ${basisMap[basis]||'季前预期'}（${scShort} 已披露 ${sc.reportedPct}%）`;
+  }
+  if(basis)return `${mq||'当季'} · ${basisMap[basis]||'周报'}`;
+  return `${mq||'标普 500'} · 周报`;
 }
 function briefReadoutHtml(d,isLatest,scrubbing=false){
   const pct1=v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—';
@@ -1608,11 +1625,12 @@ function renderBriefDetail(d,{isLatest=false}={}){
   const topics=Array.isArray(d.topics)?d.topics:[];
   const topicsHtml=topics.map(tp=>`<div class="brief-topic"><span class="brief-topic-tag">专题 ${tp.index}</span><div class="brief-topic-text">${esc(tp.title)}</div>${linkUrl?`<a href="${esc(linkUrl)}" target="_blank" rel="noopener">原文 ↗</a>`:''}</div>`).join('');
   const insHtml=bullets.length||topicsHtml?`<div class="box"><div class="brief-sec-h"><h3>板块强弱与本周专题</h3><small>${topics.length?'含 Topic of the Week':'板块摘要'}</small></div>${bullets.length?`<ul class="brief-list">${bullets.map(b=>`<li>${b}</li>`).join('')}</ul>`:''}${topicsHtml}</div>`:'';
+  const mq=briefMetricQuarter(d);
   return `<div class="brief-detail-bar"><span class="brief-detail-id"><span>标普 500 盈利周报 · <b>${esc(d.reportDate)}</b> 期</span>${isLatest?'<span class="brief-new">最新</span>':'<button type="button" class="link" id="briefBackLatest">返回最新</button>'}</span>${linkUrl?`<a class="brief-link" href="${esc(linkUrl)}" target="_blank" rel="noopener">PDF 原文 ↗</a>`:''}</div>
     ${noticeHtml}
     <div class="box val-card"><div class="metrics val-grid">
-      <div class="val-item"><span>${esc(eg?.quarter||d.quarter||'当季')} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${pct1(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
-      <div class="val-item"><span>${esc(rg?.quarter||d.quarter||'当季')} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${pct1(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${esc(mq||eg?.quarter||d.quarter||'当季')} 盈利增速${eg?.basis?' · '+basisLabel(eg.basis):''}</span><b class="${tone(eg?.value)}">${pct1(eg?.value)}</b><small>${eg&&valid(eg.avg5y)?`5年 ${fixed(eg.avg5y,1)}% · 10年 ${fixed(eg.avg10y,1)}%`:'—'}</small></div>
+      <div class="val-item"><span>${esc(mq||rg?.quarter||d.quarter||'当季')} 营收增速${rg?.basis?' · '+basisLabel(rg.basis):''}</span><b class="${tone(rg?.value)}">${pct1(rg?.value)}</b><small>${rg&&valid(rg.avg5y)?`5年 ${fixed(rg.avg5y,1)}% · 10年 ${fixed(rg.avg10y,1)}%`:'—'}</small></div>
       <div class="val-item"><span>${esc(mg?.quarter||d.quarter||'当季')} 净利润率</span><b>${mg&&valid(mg.value)?fixed(mg.value,1)+'%':'—'}</b><small>${mg&&valid(mg.yearAgo)?`去年 ${fixed(mg.yearAgo,1)}% · 5年 ${fixed(mg.avg5y,1)}%`:'—'}</small></div>
       <div class="val-item hi"><span>Forward 12M PE</span><b>${valid(val.forwardPe)?fixed(val.forwardPe,1)+'x':'—'}</b><small>${valid(val.forwardAvg5y)?`5年 ${fixed(val.forwardAvg5y,1)} · 10年 ${fixed(val.forwardAvg10y,1)}`:'—'}</small></div>
     </div>${scoreHtml}${chips.length?`<div class="val-sub">${chips.map(c=>`<span class="val-chip">${esc(c)}</span>`).join('')}</div>`:''}</div>
@@ -1675,14 +1693,16 @@ function drawBriefChart(){
   const refLbl=ref?`<text x="${(left+4).toFixed(1)}" y="${refLblY.toFixed(1)}" text-anchor="start" font-size="9.5" fill="var(--sub)" paint-order="stroke" stroke="var(--paper)" stroke-width="3" stroke-linejoin="round">${esc(ref.label)}</text>`:'';
 
   let qMarks='',qLbls='',lastQLblX=-Infinity;
-  const qKey=q=>{const m=String(q||'').match(/^Q([1-4])\s+(\d{4})$/i);return m?+m[2]*4+ +m[1]:0};
-  let lastQKey=qKey(chron[0].metrics?.earningsGrowth?.quarter||chron[0].quarter);
+  let curQK=0;
+  const segKeys=chron.map(d=>{
+    const k=briefQuarterKey(briefMetricQuarter(d));
+    if(k>curQK)curQK=k;
+    return curQK;
+  });
   const compactQ=w<440,qGap=compactQ?28:48;
   for(let i=1;i<n;i++){
-    const cq=chron[i].metrics?.earningsGrowth?.quarter||chron[i].quarter;
-    const ck=qKey(cq);
-    if(ck&&ck>lastQKey){
-      lastQKey=ck;
+    if(segKeys[i]>segKeys[i-1]){
+      const cq=briefMetricQuarter(chron[i]);
       const bxNum=left+step*i,bx=bxNum.toFixed(1);
       qMarks+=`<line x1="${bx}" x2="${bx}" y1="${top-2}" y2="${bottom}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
       const qTxt=compactQ?cq.replace(/\s+\d{4}$/,''):cq;
@@ -1696,11 +1716,23 @@ function drawBriefChart(){
   }
 
   let areaSvg='',lineSvg='';
-  if(pts.length>=2){
-    const linePts=pts.map(p=>`${xAt(p.i).toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ');
-    const areaPts=`${xAt(pts[0].i).toFixed(1)},${bottom} ${linePts} ${xAt(pts.at(-1).i).toFixed(1)},${bottom}`;
-    areaSvg=`<polygon points="${areaPts}" fill="url(#briefAreaGrad)"/>`;
-    lineSvg=`<polyline points="${linePts}" fill="none" stroke="${metric.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const segments=[];
+  if(metric.byQuarter){
+    let cur=null;
+    for(const p of pts){
+      const key=segKeys[p.i];
+      if(!cur||cur.key!==key){cur={key,pts:[]};segments.push(cur)}
+      cur.pts.push(p);
+    }
+  }else if(pts.length){
+    segments.push({key:0,pts});
+  }
+  for(const seg of segments){
+    if(seg.pts.length<2)continue;
+    const linePts=seg.pts.map(p=>`${xAt(p.i).toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ');
+    const areaPts=`${xAt(seg.pts[0].i).toFixed(1)},${bottom} ${linePts} ${xAt(seg.pts.at(-1).i).toFixed(1)},${bottom}`;
+    areaSvg+=`<polygon points="${areaPts}" fill="url(#briefAreaGrad)"/>`;
+    lineSvg+=`<polyline points="${linePts}" fill="none" stroke="${metric.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
 
   const showAllTicks=w>=520&&n<=14;
@@ -1743,7 +1775,7 @@ function drawBriefChart(){
   </g>`;
 
   host.innerHTML=`<svg class="brief-svg" width="${w}" height="${h}" style="height:${h}px" viewBox="0 0 ${w} ${h}" role="group" aria-label="FactSet ${esc(briefYear)}年周度${esc(metric.label)}趋势图">
-    <defs><linearGradient id="briefAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${metric.color}" stop-opacity=".2"/><stop offset="100%" stop-color="${metric.color}" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="briefAreaGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${bottom}"><stop offset="0%" stop-color="${metric.color}" stop-opacity=".2"/><stop offset="100%" stop-color="${metric.color}" stop-opacity="0"/></linearGradient></defs>
     ${gridLines}${refSvg}${qMarks}${areaSvg}${lineSvg}<g class="bc-xticks" pointer-events="none">${xTicksSvg}</g>${colsSvg}<g pointer-events="none">${refLbl}${qLbls}</g>${overlaySvg}
   </svg>`;
 
