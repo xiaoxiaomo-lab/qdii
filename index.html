@@ -296,15 +296,25 @@ dialog .tools{margin:10px 0}
 .brief-step{width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;font-size:14px;line-height:1;color:var(--sub);background:var(--soft);border:1px solid var(--grid)}
 .brief-step:disabled{opacity:.35;cursor:default;transform:none}
 .brief-cur-date{font-size:11.5px;font-weight:700;color:var(--ink);padding:0 4px;white-space:nowrap}
-.brief-chart-readout{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--sub);padding:4px 8px;margin-bottom:6px;border-radius:8px;background:var(--soft);border:1px solid var(--grid);line-height:1.45}
+.brief-chart-readout{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--sub);padding:4px 8px;margin-bottom:6px;border-radius:8px;background:var(--soft);border:1px solid var(--grid);line-height:1.45;transition:border-color .12s,background .12s}
+.brief-chart-readout.scrubbing{border-color:var(--edge);background:var(--tint)}
 .brief-chart-readout b{color:var(--ink);font-weight:700}
 .brief-chart-hint{font-size:10.5px;color:var(--sub);opacity:.85;white-space:nowrap}
-.brief-svg{width:100%;display:block;touch-action:pan-y;user-select:none}
-.brief-svg .bc-col{cursor:pointer;outline:none}
+.brief-svg{width:100%;display:block;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:crosshair}
+.brief-svg.scrubbing{cursor:grabbing}
+.brief-svg .bc-col{cursor:inherit;outline:none}
 .brief-svg .bc-band{fill:var(--tint);opacity:0;transition:opacity .12s}
 .brief-svg .bc-col:focus-visible .bc-band{opacity:1}
-.brief-svg .bc-col.sel .bc-band{opacity:.75}
-@media(hover:hover){.brief-svg .bc-col:hover .bc-band{opacity:.55}}
+.brief-svg .bc-col.sel .bc-band{opacity:.35}
+.brief-svg .bc-col.active .bc-band{opacity:.78}
+.brief-svg.scrubbing .bc-col.active .bc-band{opacity:.95}
+@media(hover:hover){.brief-svg:not(.scrubbing) .bc-col:hover .bc-band{opacity:.55}}
+.brief-svg .bc-date-bg{fill:var(--paper);stroke:var(--edge);stroke-width:1;transition:fill .12s,stroke .12s}
+.brief-svg .bc-date-txt{fill:var(--blue);transition:fill .12s}
+.brief-svg.scrubbing .bc-guide{opacity:1;stroke-width:1.6}
+.brief-svg.scrubbing .bc-halo{opacity:.28}
+.brief-svg.scrubbing .bc-date-bg{fill:var(--blue);stroke:var(--blue)}
+.brief-svg.scrubbing .bc-date-txt{fill:var(--paper)}
 @media(max-width:480px){.brief-head{align-items:flex-start}.brief-chart-card{padding:10px 10px 8px}.brief-chart-hint{display:none}.brief-chart-readout{font-size:11px;padding:5px 7px}}
 .close{font-size:21px;color:var(--sub);padding:0 5px}
 .primary{width:100%;background:#3c68d9;color:white;font-weight:600;border:none;font-size:14px;padding:10px;margin-top:12px}
@@ -1467,7 +1477,7 @@ const guideHtml=`<article class="box"><h2>场内溢价怎么算？</h2>
     <li>场外近1年收益按复权净值计算。同类基金统一起止日期，基准为纳指100或标普500美元价格指数乘当日美元兑人民币汇率，不含指数分红再投资，可能与基金合同基准不同。点击基金名查看实际区间和基准收益。</li>
     <li>跟踪偏差为近1年基金收益率减去人民币指数收益率，正值表示跑赢，负值表示跑输。年化跟踪误差衡量收益差的波动，按同期相邻匹配日的收益差计算样本标准差，再乘以 √242。少于 200 组不展示误差。即使持续跑输，误差也可能很小。</li>
     <li>History of Market 提供指数日线与 VIX 现货收盘历史，新浪财经提供 VX 期货分时。QQQ 市盈率与 Forward PE 采集自 Invesco 官网；VOO 市盈率采集自 Vanguard 官网，因先锋未披露 VOO 远期市盈率，标普 500 远期 12 个月 Forward PE（及 5 年 / 10 年均值）采集自 FactSet 每周 Earnings Insight；DIA 市盈率与 Forward PE 采集自 State Street 官网；纳指100 与标普500 十年历史市盈率与分位采集自蛋卷基金，道琼斯十年历史市盈率与分位采集自 WorldPERatio（DIA/道指口径），各口径分别标注且未混拼。</li>
-    <li><strong>FactSet 周报</strong>：每周六北京时间 08:05 自动运行独立任务，仅抓取 FactSet 官方主周报 <code>Earnings Insight</code> PDF，追加保存至 <code>data/factset.json</code>（按年归档保留近 5 年，最多 260 期，节假日休刊不重复提交）。标普 500 远期 Forward PE 同步复用该快照，不再每日重复请求 FactSet。页面支持按年份切换周维度趋势图，点击任意周节点即可切换查看当期完整简报。</li>
+    <li><strong>FactSet 周报</strong>：每周六北京时间 08:05 自动运行独立任务，仅抓取 FactSet 官方主周报 <code>Earnings Insight</code> PDF，追加保存至 <code>data/factset.json</code>（按年归档保留近 5 年，最多 260 期，节假日休刊不重复提交）。标普 500 远期 Forward PE 同步复用该快照，不再每日重复请求 FactSet。页面支持按年份切换周维度趋势图，点击或按住左右拖动任意周节点即可切换查看当期完整简报。</li>
   </ul>
 </article>
 <article class="box"><h2>隐私</h2><p>监控列表和主题保存在当前浏览器。外部数据可能延迟或中断，本页仅供参考。</p></article>`;
@@ -1478,7 +1488,7 @@ const sectorZh={
 };
 const zhSector=name=>sectorZh[name]||name;
 const safeUrl=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
-let factsetPromise=null,briefToken=0,briefArchive=null,briefYear=null,briefSelectedDate=null,briefMetric='pe';
+let factsetPromise=null,briefToken=0,briefArchive=null,briefYear=null,briefSelectedDate=null,briefMetric='pe',briefScrubbing=false,briefLastW=0;
 const briefYears=reports=>[...new Set((reports||[]).map(r=>String(r.reportDate||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort((a,b)=>b.localeCompare(a));
 const briefYearChron=year=>(briefArchive?.reports||[]).filter(r=>String(r.reportDate||'').startsWith(year+'-')).reverse();
 const briefMetrics={
@@ -1531,11 +1541,11 @@ function briefPhaseLabel(d){
   if(basis)return `${q||'当季'} · ${basisMap[basis]||'周报'}`;
   return `${q||'标普 500'} · 周报`;
 }
-function briefReadoutHtml(d,isLatest){
+function briefReadoutHtml(d,isLatest,scrubbing=false){
   const pct1=v=>valid(v)?(v>0?'+':'')+fixed(v,1)+'%':'—';
   const fpe=d?.valuation?.forwardPe,eg=d?.metrics?.earningsGrowth?.value,rg=d?.metrics?.revenueGrowth?.value,up=d?.targets?.upsidePct;
   const globalLatest=isLatest||d?.reportDate===briefArchive?.reports?.[0]?.reportDate;
-  return `<span><b>${esc(d.reportDate)}</b>${globalLatest?' · 最新':''} · ${esc(briefPhaseLabel(d))} · PE <b style="color:var(--blue)">${valid(fpe)?fixed(fpe,1)+'x':'—'}</b> · 盈利 <b class="${tone(eg)}">${pct1(eg)}</b> · 营收 <b class="${tone(rg)}">${pct1(rg)}</b> · <span title="相对12个月自下而上目标价的隐含涨跌幅">目标涨幅</span> <b class="${tone(up)}">${pct1(up)}</b></span><span class="brief-chart-hint">点击周节点切换简报</span>`;
+  return `<span><b>${esc(d.reportDate)}</b>${globalLatest?' · 最新':''} · ${esc(briefPhaseLabel(d))} · PE <b style="color:var(--blue)">${valid(fpe)?fixed(fpe,1)+'x':'—'}</b> · 盈利 <b class="${tone(eg)}">${pct1(eg)}</b> · 营收 <b class="${tone(rg)}">${pct1(rg)}</b> · <span title="相对12个月自下而上目标价的隐含涨跌幅">目标涨幅</span> <b class="${tone(up)}">${pct1(up)}</b></span><span class="brief-chart-hint">${scrubbing?'松手切换当期简报':'点击或按住拖动切换'}</span>`;
 }
 function renderSectorChips(list,label,fmt){
   if(!Array.isArray(list)||!list.length)return '';
@@ -1611,6 +1621,9 @@ function renderBriefDetail(d,{isLatest=false}={}){
 function drawBriefChart(){
   const host=$('#briefChartHost');
   if(!host||!briefArchive||!briefArchive.reports.length)return;
+  host._briefCleanup?.();
+  host._briefCleanup=null;
+  briefLastW=Math.round(host.clientWidth||0);
   const yrs=briefYears(briefArchive.reports);
   if(!briefYear||!yrs.includes(briefYear))briefYear=yrs[0];
   const chron=briefYearChron(briefYear);
@@ -1629,7 +1642,7 @@ function drawBriefChart(){
   if(prevBtn)prevBtn.disabled=selIdx<=0;
   if(nextBtn)nextBtn.disabled=selIdx>=n-1;
   pressed('#briefMetricSeg button','bmetric',metric.key);
-  if(readout)readout.innerHTML=briefReadoutHtml(sel,isGlobalLatest(sel));
+  if(readout){readout.classList.remove('scrubbing');readout.innerHTML=briefReadoutHtml(sel,isGlobalLatest(sel),false)}
 
   const w=Math.max(260,Math.round(host.clientWidth||680));
   const h=w<420?156:172;
@@ -1693,63 +1706,236 @@ function drawBriefChart(){
   const showAllTicks=w>=520&&n<=14;
   const minGap=w<440?44:40;
   const every=showAllTicks?1:Math.ceil(n/Math.max(4,Math.floor(plotW/54)));
-  const tickSet=new Set([selIdx]);
+  const tickSet=new Set();
   if(showAllTicks){
     for(let i=0;i<n;i++)tickSet.add(i);
   }else{
-    if(selIdx===0||Math.abs(lblXAt(selIdx)-lblXAt(0))>=42)tickSet.add(0);
-    if(selIdx===n-1||(Math.abs(lblXAt(selIdx)-lblXAt(n-1))>=42&&(n-1===0||!tickSet.has(0)||Math.abs(lblXAt(n-1)-lblXAt(0))>=minGap)))tickSet.add(n-1);
-    let lastTickX=tickSet.has(0)?lblXAt(0):-Infinity;
+    tickSet.add(0);
+    if(n>1&&Math.abs(lblXAt(n-1)-lblXAt(0))>=minGap)tickSet.add(n-1);
+    let lastTickX=lblXAt(0);
     for(let i=1;i<n-1;i++){
-      if(i%every!==0||i===selIdx)continue;
+      if(i%every!==0)continue;
       const lx=lblXAt(i);
       if(lx-lastTickX<minGap)continue;
-      if(Math.abs(lx-lblXAt(selIdx))<minGap)continue;
       if(tickSet.has(n-1)&&Math.abs(lblXAt(n-1)-lx)<minGap)continue;
       tickSet.add(i);
       lastTickX=lx;
     }
   }
+  const xTicksSvg=[...tickSet].sort((a,b)=>a-b).map(i=>{const tx=lblXAt(i).toFixed(1);return `<text data-x="${tx}" x="${tx}" y="${h-7}" text-anchor="middle" font-size="10" fill="var(--sub)">${esc(chron[i].reportDate.slice(5))}</text>`}).join('');
 
   const dense=n>20,dotR=dense?2.3:3.4,dotSw=dense?1.4:1.8,selR=dense?4.4:4.8;
-  let valLbl='';
   const colsSvg=chron.map((d,i)=>{
     const cx=xAt(i),bandX=(n===1?left:left+step*i).toFixed(1),bandW=step.toFixed(1);
     const val=metric.value(d),hasVal=valid(val),cy=hasVal?yAt(val):bottom;
     const isSel=i===selIdx;
-    const guide=isSel?`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${top-2}" y2="${bottom}" stroke="${metric.color}" stroke-width="1.2" stroke-dasharray="3 3" opacity=".65"/>`:'';
-    const dot=hasVal?(isSel
-      ?`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8.5" fill="${metric.color}" opacity=".18"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${selR}" fill="${metric.color}" stroke="var(--paper)" stroke-width="2"/>`
-      :`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${dotR}" fill="var(--paper)" stroke="${metric.color}" stroke-width="${dotSw}"/>`):'';
-    if(isSel&&hasVal){
+    const dot=hasVal?`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${dotR}" fill="var(--paper)" stroke="${metric.color}" stroke-width="${dotSw}"/>`:'';
+    return `<g class="bc-col${isSel?' sel active':''}" data-idx="${i}" data-date="${esc(d.reportDate)}" role="button" tabindex="0" aria-pressed="${isSel}" aria-label="${esc(d.reportDate)} ${esc(metric.label)} ${esc(metric.fmt(val))}"><rect class="bc-band" x="${bandX}" y="${top-4}" width="${bandW}" height="${(bottom-top+6).toFixed(1)}" rx="5"/>${dot}</g>`;
+  }).join('');
+
+  const overlaySvg=`<g class="bc-active" pointer-events="none">
+    <line class="bc-guide" y1="${top-2}" y2="${bottom}" stroke="${metric.color}" stroke-width="1.3" stroke-dasharray="3 3" opacity=".7"/>
+    <circle class="bc-halo" r="8.5" fill="${metric.color}" opacity=".18"/>
+    <circle class="bc-dot-active" r="${selR}" fill="${metric.color}" stroke="var(--paper)" stroke-width="2"/>
+    <text class="bc-val" text-anchor="middle" font-size="10.5" font-weight="700" fill="${metric.color}" paint-order="stroke" stroke="var(--paper)" stroke-width="3" stroke-linejoin="round"></text>
+    <rect class="bc-date-bg" y="${h-18}" width="38" height="15" rx="4"/>
+    <text class="bc-date-txt" y="${h-7}" text-anchor="middle" font-size="10" font-weight="700"></text>
+  </g>`;
+
+  host.innerHTML=`<svg class="brief-svg" width="${w}" height="${h}" style="height:${h}px" viewBox="0 0 ${w} ${h}" role="group" aria-label="FactSet ${esc(briefYear)}年周度${esc(metric.label)}趋势图">
+    <defs><linearGradient id="briefAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${metric.color}" stop-opacity=".2"/><stop offset="100%" stop-color="${metric.color}" stop-opacity="0"/></linearGradient></defs>
+    ${gridLines}${refSvg}${qMarks}${areaSvg}${lineSvg}<g class="bc-xticks" pointer-events="none">${xTicksSvg}</g>${colsSvg}<g pointer-events="none">${refLbl}${qLbls}</g>${overlaySvg}
+  </svg>`;
+
+  const svg=host.querySelector('svg');
+  const cols=svg.querySelectorAll('.bc-col');
+  const xTicks=svg.querySelectorAll('.bc-xticks text');
+  const guide=svg.querySelector('.bc-guide');
+  const halo=svg.querySelector('.bc-halo');
+  const dotActive=svg.querySelector('.bc-dot-active');
+  const valEl=svg.querySelector('.bc-val');
+  const dateBg=svg.querySelector('.bc-date-bg');
+  const dateTxt=svg.querySelector('.bc-date-txt');
+
+  let shownIdx=-1,shownScrubbing=null,activeCol=cols[selIdx]||null;
+  const applyActive=(idx,scrubbing)=>{
+    const i=Math.max(0,Math.min(n-1,idx));
+    if(i===shownIdx&&scrubbing===shownScrubbing)return;
+    shownIdx=i;
+    shownScrubbing=scrubbing;
+    const d=chron[i],cx=xAt(i),cxStr=cx.toFixed(1),val=metric.value(d);
+    guide.setAttribute('x1',cxStr);
+    guide.setAttribute('x2',cxStr);
+    if(valid(val)){
+      const cy=yAt(val),cyStr=cy.toFixed(1);
+      halo.style.display='';
+      dotActive.style.display='';
+      valEl.style.display='';
+      halo.setAttribute('cx',cxStr);halo.setAttribute('cy',cyStr);
+      dotActive.setAttribute('cx',cxStr);dotActive.setAttribute('cy',cyStr);
       const lblXNum=Math.min(right-22,Math.max(left+22,cx));
       let valY=cy-10;
       if(valY<top+10)valY=Math.min(bottom-4,cy+15);
       if(ref&&refLblY!==null&&lblXNum-22<left+78&&Math.abs(valY-refLblY)<14){
         valY=valY<cy?Math.min(bottom-4,cy+15):Math.max(top+10,cy-10);
       }
-      valLbl=`<text x="${lblXNum.toFixed(1)}" y="${valY.toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${metric.color}" paint-order="stroke" stroke="var(--paper)" stroke-width="3" stroke-linejoin="round">${esc(metric.fmt(val))}</text>`;
+      valEl.setAttribute('x',lblXNum.toFixed(1));
+      valEl.setAttribute('y',valY.toFixed(1));
+      valEl.textContent=metric.fmt(val);
+    }else{
+      halo.style.display='none';
+      dotActive.style.display='none';
+      valEl.style.display='none';
     }
-    const xLbl=tickSet.has(i)?`<text x="${lblXAt(i).toFixed(1)}" y="${h-7}" text-anchor="middle" font-size="10" font-weight="${isSel?'700':'400'}" fill="${isSel?'var(--blue)':'var(--sub)'}">${esc(d.reportDate.slice(5))}</text>`:'';
-    return `<g class="bc-col${isSel?' sel':''}" data-date="${esc(d.reportDate)}" role="button" tabindex="0" aria-pressed="${isSel}" aria-label="${esc(d.reportDate)} ${esc(metric.label)} ${esc(metric.fmt(val))}"><rect class="bc-band" x="${bandX}" y="${top-4}" width="${bandW}" height="${(bottom-top+6).toFixed(1)}" rx="5"/>${guide}${dot}${xLbl}</g>`;
-  }).join('');
+    const pillCx=Math.min(right-19,Math.max(left+19,cx));
+    dateBg.setAttribute('x',(pillCx-19).toFixed(1));
+    dateTxt.setAttribute('x',pillCx.toFixed(1));
+    dateTxt.textContent=d.reportDate.slice(5);
+    for(const t of xTicks){
+      t.style.opacity=Math.abs(+t.dataset.x-pillCx)<36?'0':'';
+    }
+    const nextCol=cols[i];
+    if(activeCol!==nextCol){
+      activeCol?.classList.remove('active');
+      nextCol?.classList.add('active');
+      activeCol=nextCol||null;
+    }
+    briefScrubbing=scrubbing;
+    svg.classList.toggle('scrubbing',scrubbing);
+    if(readout){
+      readout.classList.toggle('scrubbing',scrubbing);
+      readout.innerHTML=briefReadoutHtml(d,isGlobalLatest(d),scrubbing);
+    }
+    if(curEl)curEl.textContent=d.reportDate;
+  };
+  applyActive(selIdx,false);
 
-  host.innerHTML=`<svg class="brief-svg" width="${w}" height="${h}" style="height:${h}px" viewBox="0 0 ${w} ${h}" role="group" aria-label="FactSet ${esc(briefYear)}年周度${esc(metric.label)}趋势图">
-    <defs><linearGradient id="briefAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${metric.color}" stop-opacity=".2"/><stop offset="100%" stop-color="${metric.color}" stop-opacity="0"/></linearGradient></defs>
-    ${gridLines}${refSvg}${qMarks}${areaSvg}${lineSvg}${colsSvg}<g pointer-events="none">${refLbl}${qLbls}${valLbl}</g>
-  </svg>`;
-
-  const svg=host.querySelector('svg');
-  const idxFromEvent=e=>{
+  const commitWeek=idx=>{
+    const i=Math.max(0,Math.min(n-1,idx));
+    briefScrubbing=false;
+    if(chron[i].reportDate===briefSelectedDate){
+      applyActive(selIdx,false);
+      return;
+    }
+    selectBriefWeek(chron[i].reportDate);
+  };
+  const idxFromClientX=clientX=>{
     const rect=svg.getBoundingClientRect();
     if(!rect.width)return -1;
-    const sx=(e.clientX-rect.left)*(w/rect.width);
+    const sx=(clientX-rect.left)*(w/rect.width);
     return Math.max(0,Math.min(n-1,Math.floor((sx-left)/step)));
   };
+
+  let touchState=null,dragPointer=null,suppressClickUntil=0,activeTouch=false;
+  const cancelTouch=()=>{
+    if(touchState?.timer)clearTimeout(touchState.timer);
+    touchState=null;
+    activeTouch=false;
+    applyActive(selIdx,false);
+  };
+  svg.oncontextmenu=e=>e.preventDefault();
+  svg.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){cancelTouch();return}
+    activeTouch=true;
+    const t=e.touches[0],startIdx=idxFromClientX(t.clientX);
+    if(startIdx<0)return;
+    if(touchState?.timer)clearTimeout(touchState.timer);
+    touchState={startX:t.clientX,startY:t.clientY,startIdx,activeIdx:startIdx,mode:'pending',timer:null};
+    touchState.timer=setTimeout(()=>{
+      if(!touchState||touchState.mode!=='pending')return;
+      touchState.mode='scrub';
+      applyActive(touchState.activeIdx,true);
+      if(navigator.vibrate)try{navigator.vibrate(8)}catch{}
+    },150);
+  },{passive:true});
+  svg.addEventListener('touchmove',e=>{
+    if(!touchState||e.touches.length!==1){if(touchState)cancelTouch();return}
+    const t=e.touches[0],dx=t.clientX-touchState.startX,dy=t.clientY-touchState.startY;
+    if(touchState.mode==='scroll')return;
+    if(touchState.mode==='pending'){
+      if(!e.cancelable){
+        clearTimeout(touchState.timer);
+        touchState.mode='scroll';
+        applyActive(selIdx,false);
+        return;
+      }
+      if(Math.abs(dx)>=5||Math.abs(dy)>=5){
+        clearTimeout(touchState.timer);
+        if(Math.abs(dy)>Math.abs(dx)*1.25){
+          touchState.mode='scroll';
+          return;
+        }
+        touchState.mode='scrub';
+      }
+    }
+    if(touchState.mode==='scrub'){
+      if(e.cancelable)e.preventDefault();
+      const idx=idxFromClientX(t.clientX);
+      if(idx>=0){
+        touchState.activeIdx=idx;
+        applyActive(idx,true);
+      }
+    }
+  },{passive:false});
+  const endTouch=e=>{
+    if(!touchState){activeTouch=false;return}
+    clearTimeout(touchState.timer);
+    const {mode,startIdx,activeIdx}=touchState;
+    touchState=null;
+    activeTouch=false;
+    if(mode==='scrub'){
+      suppressClickUntil=Date.now()+450;
+      commitWeek(activeIdx);
+    }else if(mode==='pending'&&e.type==='touchend'){
+      suppressClickUntil=Date.now()+450;
+      commitWeek(startIdx);
+    }else{
+      applyActive(selIdx,false);
+    }
+  };
+  svg.addEventListener('touchend',endTouch);
+  svg.addEventListener('touchcancel',endTouch);
+
+  svg.onpointerdown=e=>{
+    if((e.pointerType==='touch'&&(activeTouch||'ontouchstart' in window))||(e.pointerType==='mouse'&&e.button!==0))return;
+    const idx=idxFromClientX(e.clientX);
+    if(idx<0)return;
+    dragPointer={id:e.pointerId,idx};
+    try{svg.setPointerCapture(e.pointerId)}catch{}
+    applyActive(idx,true);
+  };
+  svg.onpointermove=e=>{
+    if(dragPointer&&e.pointerId===dragPointer.id){
+      const idx=idxFromClientX(e.clientX);
+      if(idx>=0){dragPointer.idx=idx;applyActive(idx,true)}
+      return;
+    }
+    if(e.pointerType==='mouse'&&!dragPointer&&!touchState){
+      const idx=idxFromClientX(e.clientX);
+      if(idx>=0)applyActive(idx,false);
+    }
+  };
+  svg.onpointerup=e=>{
+    if(!dragPointer||e.pointerId!==dragPointer.id)return;
+    const idx=idxFromClientX(e.clientX),finalIdx=idx>=0?idx:dragPointer.idx;
+    try{svg.releasePointerCapture(e.pointerId)}catch{}
+    dragPointer=null;
+    suppressClickUntil=Date.now()+450;
+    commitWeek(finalIdx);
+  };
+  svg.onpointercancel=e=>{
+    if(!dragPointer||e.pointerId!==dragPointer.id)return;
+    dragPointer=null;
+    applyActive(selIdx,false);
+  };
+  svg.onpointerleave=()=>{
+    if(!dragPointer&&!touchState)applyActive(selIdx,false);
+  };
   svg.onclick=e=>{
+    if(Date.now()<suppressClickUntil)return;
     const col=e.target.closest('.bc-col');
     if(col?.dataset.date){selectBriefWeek(col.dataset.date);return}
-    const idx=idxFromEvent(e);
+    const idx=idxFromClientX(e.clientX);
     if(idx>=0&&chron[idx])selectBriefWeek(chron[idx].reportDate);
   };
   svg.onkeydown=e=>{
@@ -1764,15 +1950,11 @@ function drawBriefChart(){
       e.preventDefault();selectBriefWeek(chron[idx+1].reportDate,true);
     }
   };
-  svg.onpointermove=e=>{
-    if(e.pointerType!=='mouse'||!readout)return;
-    const col=e.target.closest('.bc-col');
-    let idx=col?chron.findIndex(r=>r.reportDate===col.dataset.date):-1;
-    if(idx<0)idx=idxFromEvent(e);
-    if(idx>=0&&chron[idx])readout.innerHTML=briefReadoutHtml(chron[idx],isGlobalLatest(chron[idx]));
-  };
-  svg.onpointerleave=()=>{
-    if(readout)readout.innerHTML=briefReadoutHtml(sel,isGlobalLatest(sel));
+  host._briefCleanup=()=>{
+    if(touchState?.timer)clearTimeout(touchState.timer);
+    touchState=null;
+    dragPointer=null;
+    briefScrubbing=false;
   };
 }
 function selectBriefWeek(reportDate,focusCol=false){
@@ -1829,7 +2011,7 @@ async function renderBrief(){
       <div id="briefChartHost"></div>
     </div>
     <div id="briefDetail"></div>
-    <div class="note">每周六自动抓取 <a href="${esc(siteUrl)}" target="_blank" rel="noopener">FactSet Earnings Insight</a> 官方周报（按年归档保留近 5 年，最多 260 期），可按年份切换趋势图并点击任意周节点查看当期简报${asOf?' · 最近同步 '+esc(asOf):''}。</div>`;
+    <div class="note">每周六自动抓取 <a href="${esc(siteUrl)}" target="_blank" rel="noopener">FactSet Earnings Insight</a> 官方周报（按年归档保留近 5 年，最多 260 期），可按年份切换趋势图并点击或按住左右拖动周节点查看当期简报${asOf?' · 最近同步 '+esc(asOf):''}。</div>`;
   $('#briefYearSeg').onclick=e=>{
     const btn=e.target.closest('button[data-byear]');
     if(!btn)return;
@@ -1895,7 +2077,7 @@ document.addEventListener('visibilitychange',()=>{
 let resizeTimer;
 window.addEventListener('resize',()=>{
   clearTimeout(resizeTimer);
-  resizeTimer=setTimeout(()=>{if(view==='mood')renderMood();else if(view==='brief')drawBriefChart();else renderTable()},100);
+  resizeTimer=setTimeout(()=>{if(view==='mood')renderMood();else if(view==='brief'){if(!briefScrubbing&&Math.round($('#briefChartHost')?.clientWidth||0)!==briefLastW)drawBriefChart()}else renderTable()},100);
 });
 function marketJumpTargets(sheet){
   const table=sheet.querySelector('table');
