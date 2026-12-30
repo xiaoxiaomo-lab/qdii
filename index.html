@@ -85,8 +85,6 @@ nav#pages .tab-sub{font-size:11px;font-weight:500;opacity:.85;margin-left:2px;li
 .quota-stamps .dot{opacity:.55}
 .quota-toggle{font-size:12px;color:var(--ink);flex-shrink:0}
 .sheet{container-type:inline-size;overflow-x:auto;overflow-y:visible;margin:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--shadow);scrollbar-width:thin;overscroll-behavior-x:contain}
-#market .sheet{max-height:min(72dvh,760px);overflow:auto}
-@media(max-width:589px){#quota .sheet{max-height:min(72dvh,760px);overflow:auto}}
 .sheet-wrap{margin:0 14px}
 .sheet-wrap .sheet{margin:0;border-radius:12px 12px 0 0;border-bottom:none;scrollbar-width:none}
 .sheet-wrap .sheet::-webkit-scrollbar{display:none}
@@ -98,6 +96,11 @@ nav#pages .tab-sub{font-size:11px;font-weight:500;opacity:.85;margin-left:2px;li
 @media(pointer:fine){.sheet-wrap:not(.no-x) td:not(:first-child){cursor:grab}}
 .xbar{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px;background:var(--table-head);border:1px solid var(--line);border-radius:0 0 12px 12px;box-shadow:0 -4px 12px rgba(15,23,42,.08)}
 :root[data-theme="dark"] .xbar{box-shadow:0 -4px 14px rgba(0,0,0,.38)}
+@media(min-width:720px){
+  #market .sheet{max-height:min(68dvh,740px);overflow:auto}
+  .xbar{position:static;box-shadow:none}
+  :root[data-theme="dark"] .xbar{box-shadow:none}
+}
 .xbar-jumps{display:inline-flex;background:var(--paper);border:1px solid var(--grid);border-radius:8px;padding:2px;gap:2px;flex-shrink:0}
 .xbar-jumps button{border:none;background:transparent;border-radius:6px;padding:3px 9px;min-height:28px;font-size:11.5px;line-height:1.35;color:var(--sub);font-weight:550}
 .xbar-jumps button[aria-pressed="true"]{background:var(--tint);color:var(--blue);font-weight:700}
@@ -112,6 +115,8 @@ th,td{padding:6px 10px;background:var(--paper);height:50px;border-right:none;bor
 .sheet tbody tr:nth-child(even) td{background:var(--row-alt)}
 th{background:var(--table-head);height:42px;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub);font-weight:600}
 th button{width:100%;height:100%;padding:2px 0;background:transparent;border:none;border-radius:0;line-height:1.25;font-weight:650;text-align:inherit;white-space:normal;word-break:keep-all}
+#market th button{white-space:nowrap}
+.sort-ind{display:inline-block;margin-left:1px;font-size:.92em}
 tbody tr:last-child td{border-bottom:none}
 th small{color:var(--sub);font-size:11px}
 th[aria-sort]{color:var(--blue)}
@@ -149,6 +154,24 @@ td.em{font-weight:650}
 .panel .tabs button{background:transparent;border:1px solid transparent;border-radius:8px;padding:7px 4px;min-height:36px;font-size:12.5px;color:var(--sub);font-weight:550}
 .panel .tabs button[aria-pressed="true"]{background:var(--paper);color:var(--blue);border-color:var(--grid);box-shadow:0 1px 3px rgba(15,23,42,.08);font-weight:700}
 :root[data-theme="dark"] .panel .tabs button[aria-pressed="true"]{box-shadow:0 1px 4px rgba(0,0,0,.32)}
+@container (max-width:719px){
+  .sheet-table{font-size:11.5px}
+  .sheet-table th,.sheet-table td{padding:5px 4px;overflow:hidden}
+  .sheet-table th{font-size:11px;height:40px}
+  .sheet-table th button{padding:2px 0;line-height:1.2}
+  .sheet-table td:first-child,.sheet-table th:first-child{padding:4px 5px 4px 8px}
+  .sheet-table td:first-child button,.sheet-table th:first-child button{padding:2px 0}
+  .sheet-table td:nth-child(6),.sheet-table th:nth-child(6){padding-right:6px}
+  .sheet-table .prem-pill{padding:1.5px 5px;font-size:11px;line-height:1.3}
+}
+@container (max-width:365px){
+  .sheet-table{font-size:11px}
+  .sheet-table th{font-size:10.5px;padding:4px 3px}
+  .sheet-table td{padding:5px 3px}
+  .sheet-table td:first-child,.sheet-table th:first-child{padding:4px 4px 4px 7px}
+  .sheet-table td:nth-child(6),.sheet-table th:nth-child(6){padding-right:5px}
+  .sheet-table .prem-pill{padding:1px 4px;font-size:10.5px}
+}
 #market table{width:calc(100cqw + 1024px)}
 #market col{width:var(--compact)}
 @container (min-width:720px){
@@ -159,7 +182,8 @@ td.em{font-weight:650}
 #quota .panel .tabs{margin:0 0 6px}
 #quota table{width:calc(100cqw + 90px)}
 #quota col{width:var(--compact)}
-#trackingStatus{margin:0 0 6px;font-size:11.5px;color:var(--sub);flex-wrap:wrap}
+#trackingStatus{margin:0 0 6px;font-size:11.5px;color:var(--sub);flex-wrap:wrap;gap:2px 8px}
+#trackingStatus span{min-width:0}
 #trackingStatus small{font-size:inherit;white-space:nowrap}
 @container (min-width:560px){
   #quota table{width:100%}
@@ -206,8 +230,9 @@ input[type=checkbox]{margin:0;accent-color:var(--blue)}
 .chart-legend span:before{content:"";width:12px;height:3px;border-radius:2px;background:currentColor}
 .chart-legend .lg-px{color:var(--blue)}
 .chart-legend .lg-pe{color:var(--gold)}
-.seg-years{display:inline-flex;background:var(--soft);border:1px solid var(--grid);border-radius:9px;padding:2px;gap:2px}
-.seg-years button{background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 10px;min-height:30px;font-size:12px;color:var(--sub);font-weight:550}
+.seg-years{display:inline-flex;max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--soft);border:1px solid var(--grid);border-radius:9px;padding:2px;gap:2px}
+.seg-years::-webkit-scrollbar{display:none}
+.seg-years button{background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 10px;min-height:30px;font-size:12px;color:var(--sub);font-weight:550;flex-shrink:0}
 .seg-years button[aria-pressed="true"]{background:var(--paper);color:var(--blue);border-color:var(--grid);box-shadow:0 1px 2px rgba(15,23,42,.08);font-weight:700}
 :root[data-theme="dark"] .seg-years button[aria-pressed="true"]{box-shadow:0 1px 3px rgba(0,0,0,.32)}
 .chart-foot{margin-top:8px;padding-top:8px;border-top:1px solid var(--grid);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;font-size:11.5px;color:var(--sub);line-height:1.5}
@@ -386,9 +411,6 @@ dialog .tools{margin:10px 0}
 }
 @media(max-width:540px){
   .metrics.val-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #quota td{font-size:clamp(11.5px,3vw,12.5px)}
-  #quota td:first-child button,#quota th:first-child button{padding-left:2px}
-  #quota th button{padding-inline:0}
 }
 @media(max-width:420px){
   .wrap{padding:8px 10px 0}
@@ -402,6 +424,8 @@ dialog .tools{margin:10px 0}
   nav#pages{margin-top:5px}
   .market-bar{margin:8px 8px 5px}
   .sub-meta{margin:0 10px 5px}
+  .mk-item{padding:7px 8px;gap:4px}
+  .mk-item span{font-size:11px}
   .sheet{margin:0 8px;border-radius:10px}
   .sheet-wrap{margin:0 8px}
   .sheet-wrap .sheet{border-radius:10px 10px 0 0}
@@ -411,8 +435,10 @@ dialog .tools{margin:10px 0}
   .xbar-btn{flex:0 0 32px;height:32px;font-size:16px}
   .xbar-track{height:32px}
   .panel{padding:8px}
+  .panel .tabs button{font-size:12px;padding:6px 2px}
   #quota .panel{padding:8px 8px 4px}
   .box{padding:11px;border-radius:12px}
+  dialog{padding:13px}
   .val-item{padding:8px 9px}
   .val-item b{font-size:16px}
   .metrics b{font-size:15px}
@@ -421,10 +447,12 @@ dialog .tools{margin:10px 0}
   .chart-legend span{white-space:nowrap}
   .chart-legend span:before{width:8px}
   .seg-years{flex-shrink:0}
-  .seg-years button{padding:5px 10px;min-height:34px;font-size:12px}
+  .seg-years button{padding:5px 8px;min-height:32px;font-size:11.5px}
+  .brief-title h2{font-size:14px}
   .brief-step{width:34px;height:34px;font-size:16px}
   .brief-link{min-height:34px;padding:5px 12px;font-size:12px}
   .est-cell b{width:auto;min-width:50px;font-size:11.5px}
+  .est-bar{min-width:16px}
   .est-table th,.est-table td{padding:7px 5px}
   .vix-card{padding:13px 12px}
   .vix-seg{padding:7px 7px}
@@ -435,8 +463,8 @@ dialog .tools{margin:10px 0}
 }
 @media(max-width:375px){
   .wrap{padding:8px 8px 0}
-  th{font-size:11.5px;padding:4px 5px}td{font-size:11.5px;padding:5px 5px}
-  td:first-child,th:first-child{padding-left:8px;padding-right:6px}
+  .ticker{padding:4px 5px;font-size:10.5px}
+  .ticker strong{font-size:11px}
   .panel{padding:8px}
 }
 </style>
@@ -472,7 +500,7 @@ dialog .tools{margin:10px 0}
     <div class="sub-meta"><span id="stamp"></span><span id="count"></span></div>
     <div class="market-kpi" id="marketKpi" hidden></div>
     <div class="sheet-wrap" id="marketWrap">
-      <div class="sheet"><table aria-label="场内基金行情"></table><div class="empty" hidden>没有匹配的基金，请调整筛选条件。</div></div>
+      <div class="sheet"><table class="sheet-table" aria-label="场内基金行情"></table><div class="empty" hidden>没有匹配的基金，请调整筛选条件。</div></div>
       <div class="xbar" id="marketXbar" aria-label="表格横向滚动">
         <div class="xbar-jumps" role="group" aria-label="快速定位列">
           <button type="button" data-jump="0" aria-pressed="true">溢价</button>
@@ -497,7 +525,7 @@ dialog .tools{margin:10px 0}
       <div class="tabs" id="qcats"><button data-cat="all">全部</button><button data-cat="ndx">纳指额度</button><button data-cat="sp">标普额度</button></div>
       <div class="line" id="trackingStatus"><span role="status"></span><small>左滑查看跟踪误差</small></div>
     </div>
-    <div class="sheet"><table aria-label="场外申购额度"></table><div class="empty" hidden>暂无可显示的基金，可勾选“显示暂停”查看。</div></div>
+    <div class="sheet"><table class="sheet-table" aria-label="场外申购额度"></table><div class="empty" hidden>暂无可显示的基金，可勾选“显示暂停”查看。</div></div>
     <div class="note" id="qsummary"></div>
   </section>
   <section id="mood" class="panel" hidden>
@@ -980,9 +1008,9 @@ function drawTickers(){
 
 // 窄屏前六列占满可视宽度，宽屏展开更多列。第四项为宽屏列宽（场内 px，场外占比 %）。
 const cols={
-  market:[['name','基金',27,168],['price','现价',12,82],['premium','IOPV溢价',16.5,98],['live','实时溢价',17.5,110],['day','涨跌<small>成交额</small>',15,98],['fee','管托费',12,76],
+  market:[['name','基金',25,168],['price','现价',11.5,82],['premium','IOPV溢价',16.5,98],['live','实时溢价',19.5,110],['day','涨跌<small>成交额</small>',14.5,98],['fee','管托费',13,76],
     ['base','参考净值',82,92],['est','估算净值',82,92],['amount','成交额',80,86],...Object.entries(periods).map(([key,label])=>[key,label,78,key==='JN'?88:84])],
-  quota:[['name','基金',27,22],['limit','代销',13,11],['dir','直销',13,11],['fee','费率',13,11],['1N','近1年',17,14],['difference','跟踪偏差',17,15],['error','年化跟踪误差',90,16]]
+  quota:[['name','基金',26,22],['limit','代销',13,11],['dir','直销',13.5,11],['fee','费率',13,11],['1N','近1年',16.5,14],['difference','跟踪偏差',18,15],['error','年化跟踪误差',90,16]]
 };
 function trackingChange(value,unit='%'){
   const rounded=valid(value)?Number(fixed(value)):null;
@@ -1041,7 +1069,7 @@ function renderTable(){
   columns.forEach(([k,label],i)=>{
     const th=table.tHead.rows[0].cells[i];
     if(key===k)th.setAttribute('aria-sort',order===1?'ascending':'descending');else th.removeAttribute('aria-sort');
-    const title=label+(key===k?(order===1?' ↑':' ↓'):'');
+    const title=label+(key===k?`<span class="sort-ind">${order===1?'↑':'↓'}</span>`:'');
     if(th.firstChild.innerHTML!==title)th.firstChild.innerHTML=title;
   });
   const focused=table.tBodies[0].contains(document.activeElement)?document.activeElement.dataset.code:null;
@@ -2228,7 +2256,7 @@ function marketJumpTargets(sheet){
   if(!cells||!table)return {'0':0,nav:Math.round(maxScroll*.5),ret:maxScroll,maxScroll};
   const base=table.getBoundingClientRect().left;
   const stickyW=cells[0]?.getBoundingClientRect().width||0;
-  const at=i=>cells[i]?Math.min(maxScroll,Math.max(0,Math.round(cells[i].getBoundingClientRect().left-base-stickyW))):maxScroll;
+  const at=i=>cells[i]?Math.min(maxScroll,Math.max(0,Math.ceil(cells[i].getBoundingClientRect().left-base-stickyW))):maxScroll;
   return {'0':0,nav:at(6),ret:at(9),maxScroll};
 }
 function syncMarketXbar(){
